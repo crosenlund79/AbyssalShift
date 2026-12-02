@@ -498,7 +498,7 @@ func _shots(dir: String) -> void:
 	var ext := [
 		["12_exterior_station_overview", Vector3(-15.0, 7.0, 26.0), Vector3(0.0, 0.0, 4.0)],
 		["13_exterior_floodlit_seabed", Vector3(9.5, -0.6, 21.0), Vector3(-6.0, -1.6, 12.0)],
-		["14_exterior_dome_from_outside", Vector3(4.5, 1.2, 19.0), Vector3(0.0, 1.6, 10.5)],
+		["14_exterior_dome_from_outside", Vector3(-4.0, 1.2, 19.0), Vector3(0.0, 1.6, 10.5)],
 		["15_exterior_drop_off", Vector3(2.0, 0.5, 21.0), Vector3(-2.0, -14.0, 44.0)],
 		["16_exterior_moon_pool_side", Vector3(24.0, 2.0, -9.0), Vector3(12.0, 0.0, 0.0)],
 	]

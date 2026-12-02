@@ -8,6 +8,18 @@ practical sanctuary surrounded by cold, enormous, mostly unknown darkness.
 This is a visual and atmospheric prototype, not a production milestone: no
 progression, economy, survival needs, crafting, combat or story.
 
+<p align="center">
+<img src="docs/screenshots/vp001/01_control_room.jpg" width="49%" alt="Control room">
+<img src="docs/screenshots/vp001/12_exterior_station_overview.jpg" width="49%" alt="The station from outside">
+<img src="docs/screenshots/vp001/05_moon_pool_rov.jpg" width="49%" alt="Moon pool and the tethered ROV">
+<img src="docs/screenshots/vp001/10_blackout_control_room.jpg" width="49%" alt="Blackout: emergency lighting">
+<img src="docs/screenshots/vp001/04_engineering_workshop.jpg" width="49%" alt="Engineering workshop">
+<img src="docs/screenshots/vp001/15_exterior_drop_off.jpg" width="49%" alt="Fish over the drop-off">
+</p>
+
+All screenshots: `docs/screenshots/vp001/` (rendered with a software Vulkan
+driver; colours and fog will differ somewhat on a real GPU).
+
 ## Play
 
 Download the Windows x64 build from the latest **Windows build** run in the
