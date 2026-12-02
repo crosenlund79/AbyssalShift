@@ -14,3 +14,4 @@ Record only observations found during approved work. An item here is **not** per
 | 2026-12-02 | No graphics quality / performance setting yet; 13 live displays, ~40 lights, volumetric fog and SSR may be heavy on modest GPUs. | VP002 |
 | 2026-12-02 | The ROV can be lowered into the moon pool but is not simulated beyond that; tether is a straight cylinder. | VP002 |
 | 2026-12-02 | Label3D markings use system fonts (Bahnschrift on Windows, DejaVu fallbacks elsewhere); packaging a licensed condensed industrial font would make them consistent. | VP002 |
+| 2026-12-02 | Two faint dark hairline curves are visible on the node's walls above the port and aft doors in software-rendered screenshots; cause not yet identified (not the node lamp's shadow). | VP002 |

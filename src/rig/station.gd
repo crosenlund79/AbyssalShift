@@ -96,6 +96,8 @@ func _materials() -> void:
 	_hull_in.set_shader_parameter("lower_paint", Color(0.44, 0.5, 0.52))
 	_hull_in.set_shader_parameter("split_y", 0.9)
 	_hull_in.set_shader_parameter("panel", Vector2(1.1, 1.5))
+	_hull_in.set_shader_parameter("clip_r", HUB_R - 0.03)
+	_hull_in.set_shader_parameter("clip_y", 2.97)
 	_hull_out = _shader_mat("res://src/world/shaders/hull.gdshader")
 	_hull_out.set_shader_parameter("paint", Color(0.8, 0.8, 0.78))
 	_hull_out.set_shader_parameter("paint_b", Color(0.72, 0.72, 0.7))
@@ -367,7 +369,7 @@ func _hub() -> void:
 	hub.name = "Node"
 	for d in doors:
 		_door_frame_v(Vector3.ZERO, HUB_R, d[0])
-	_ceiling_lamp(hub, Vector3(0, 2.93, 0), 0.0, NEUTRAL, 0.9, true)
+	_ceiling_lamp(hub, Vector3(0, 2.93, 0), 0.0, NEUTRAL, 0.9, false)
 	_emergency(hub, Vector3(-2.0, 2.4, 2.05), 135.0)
 	# escape trunk: a ladder up to the top hatch between the bow and port doors
 	_prop(hub, "ladder", Vector3(-1.95, 0, 1.95), 135.0)

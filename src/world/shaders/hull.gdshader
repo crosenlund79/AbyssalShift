@@ -16,6 +16,11 @@ uniform float roughness_base = 0.55;
 uniform float metal_amount = 0.0;
 uniform vec3 lower_paint : source_color = vec3(0.36, 0.42, 0.38);
 uniform float split_y = -100.0;
+// clip: tube skins that start inside a vertical module (the node) are cut
+// away inside its volume (centre xz, radius, below height)
+uniform vec2 clip_c = vec2(0.0);
+uniform float clip_r = 0.0;
+uniform float clip_y = 0.0;
 
 varying vec3 v_world;
 varying vec3 v_wn;
@@ -52,6 +57,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (clip_r > 0.0 && length(v_world.xz - clip_c) < clip_r && v_world.y < clip_y) {
+		discard;
+	}
 	vec2 uv = UV / panel;
 	vec2 cell = floor(uv);
 	vec2 f = fract(uv);
