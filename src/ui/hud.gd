@@ -19,7 +19,7 @@ var _status_t := 0.0
 var _t := 0.0
 var _help_t := 14.0
 
-const HELP := "WASD move · Shift brisk · Mouse look · E interact / sit / stand · F torch\nL exterior floodlights · B blackout test · N interior lights · C exterior camera\nR camera lamp · F12 screenshot · F1 help · Esc release mouse"
+const HELP := "WASD move · Shift brisk · Mouse look · E interact / sit / stand · F torch\nL exterior floodlights · B blackout test · N interior lights · C exterior camera (R lamp)\n1 / 2 / 3 depth: continental shelf 100 m · deep ocean 1,500 m · Challenger Deep 10,935 m\nF12 screenshot · F1 help · Esc release mouse"
 
 
 func _ready() -> void:
@@ -41,7 +41,7 @@ func _ready() -> void:
 	_status.position = Vector2(40, 104)
 	_status.size = Vector2(700, 30)
 	_help = _label(15, font_col)
-	_help.size = Vector2(900, 70)
+	_help.size = Vector2(1100, 90)
 	_help.text = HELP
 	_cam = Control.new()
 	_cam.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -69,7 +69,7 @@ func _ready() -> void:
 	_title = _label(30, Color(0.9, 0.9, 0.86))
 	_title.size = Vector2(1000, 120)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.text = "ABYSSAL SHIFT\n\nHaldane Station  ·  612 m"
+	_title.text = "ABYSSAL SHIFT\n\nMRV-1 Haldane  ·  Into the Depths"
 	_sub = _title
 
 
@@ -83,6 +83,13 @@ func _label(size: int, c: Color) -> Label:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(l)
 	return l
+
+
+## Black-out transition with a caption (depth changes).
+func transition(text: String) -> void:
+	_t = 0.6
+	_title.text = text
+	_title.modulate.a = 1.0
 
 
 func skip_intro() -> void:
@@ -125,7 +132,7 @@ func _layout() -> void:
 	_dot.position = vs * 0.5 - Vector2(2, 2)
 	_prompt.position = vs * 0.5 + Vector2(-300, 26)
 	_subtitle.position = Vector2(vs.x * 0.5 - 520, vs.y - 130)
-	_help.position = Vector2(28, vs.y - 90)
+	_help.position = Vector2(28, vs.y - 110)
 	_title.position = vs * 0.5 + Vector2(-500, -60)
 
 

@@ -14,7 +14,7 @@ API = "https://api.elevenlabs.io/v1"
 HDR = {"xi-api-key": "dummy", "Content-Type": "application/json"}
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "assets", "audio")
-RAW_DIR = sys.argv[1] if len(sys.argv) > 1 else "/tmp/abyssal_raw"
+RAW_DIR = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else "/tmp/abyssal_raw"
 
 # logical name, prompt, seconds, loop, variants, loudness target (LUFS)
 SFX = [
@@ -46,6 +46,22 @@ SFX = [
     ("foley/alarm_loop", "Soft repeating two-tone emergency warning beep from a control console, not loud, electronic", 4, True, 1, -26),
     ("foley/winch", "Electric tether winch motor whirring, steel cable spooling on a drum", 4, False, 1, -22),
     ("radio/static", "Short burst of VHF radio static and squelch tail", 1.2, False, 3, -24),
+]
+
+# VP002 additions: depth-specific ambience, hull settling, lab / ROV / galley foley.
+SFX_VP002 = [
+    ("shallow/reef_loop", "Underwater reef ambience at 100 metres depth: crackle of snapping shrimp, faint fish sounds, gentle water movement, calm and alive", 10, True, 1, -26),
+    ("shallow/ship_loop", "Very distant ship propeller and engine heard underwater from far below, faint low rhythmic throb, steady", 12, True, 1, -30),
+    ("shallow/whale", "Very distant whale song heard underwater, faint, slow, long reverberant tail", 8, False, 1, -28),
+    ("shallow/fish_school", "Large school of fish darting past close underwater, quick muffled whoosh and flutter", 3, False, 2, -26),
+    ("hadal/resonance_loop", "Very low steady infrasonic hum and resonance of a thick steel pressure hull at extreme ocean depth, subtle, constant", 12, True, 1, -28),
+    ("hadal/settle", "Single tiny distant metallic tick of a thick steel pressure hull settling under extreme pressure, soft, reverberant", 2, False, 3, -26),
+    ("hadal/knock", "Distant muffled knocking of uncertain origin far away in deep water, three irregular knocks, subtle and unsettling", 6, False, 2, -28),
+    ("exterior/sediment", "Fine sediment and particles brushing along the outside of a submarine hull, soft hissing scrape, muffled", 4, False, 2, -26),
+    ("lab/centrifuge_loop", "Small laboratory centrifuge running steadily, smooth high whirr with a faint hum", 8, True, 1, -28),
+    ("foley/espresso", "Espresso machine: pump buzzing, then coffee pouring into a ceramic cup, close", 6, False, 1, -22),
+    ("rov/servo", "Hydraulic manipulator arm servo whine with a small mechanical clunk", 3, False, 2, -24),
+    ("rov/thrusters", "Small electric underwater thrusters spinning up briefly then winding down, whirring, muffled by water", 4, False, 1, -24),
 ]
 
 VOICES = {"eric": "cjVigY5qzO86Huf0OWal", "matilda": "XrExE9yKIg1WjnnlVkGX"}
@@ -92,7 +108,8 @@ def main():
     os.makedirs(RAW_DIR, exist_ok=True)
     before = usage()
     print("credits used before:", before, flush=True)
-    for logical, prompt, secs, loop, variants, lufs in SFX:
+    sfx = SFX_VP002 if "--vp002" in sys.argv else SFX
+    for logical, prompt, secs, loop, variants, lufs in sfx:
         for n in range(1, variants + 1):
             raw = os.path.join(RAW_DIR, "%s_%d.mp3" % (logical.replace("/", "__"), n))
             dst = os.path.join(OUT, os.path.dirname(logical), "template_%s_%d.ogg" % (os.path.basename(logical), n))
@@ -106,7 +123,7 @@ def main():
                     continue
             if not os.path.exists(dst):
                 to_ogg(raw, dst, lufs)
-    for i, (voice, text) in enumerate(RADIO, 1):
+    for i, (voice, text) in enumerate([] if "--vp002" in sys.argv else RADIO, 1):
         raw = os.path.join(RAW_DIR, "radio__topside_%d.mp3" % i)
         dst = os.path.join(OUT, "radio/template_topside_%d.ogg" % i)
         if not os.path.exists(raw):

@@ -40,6 +40,14 @@ var _rng := RandomNumberGenerator.new()
 var _bus_int := -1
 var _bus_ext := -1
 var _listener_pos := Vector3.ZERO
+var scenario := Scenario.DEEP
+var _beds: Array = []          ## per-depth ambient beds
+var _creak_gap := Vector2(8.0, 24.0)
+var _groan_gap := Vector2(45.0, 110.0)
+var _call_gap := Vector2(80.0, 170.0)
+var _radio_gap := Vector2(120.0, 210.0)
+var _radio_fx: AudioEffect
+var _ocean_db := -4.0
 
 
 func setup(p_station: Station, p_director: LightingDirector) -> void:
@@ -121,6 +129,13 @@ func _buses() -> void:
 	rr.room_size = 0.25
 	rr.wet = 0.08
 	AudioServer.add_bus_effect(radio, rr)
+	# acoustic-modem degradation, enabled in the trench
+	var dist := AudioEffectDistortion.new()
+	dist.mode = AudioEffectDistortion.MODE_LOFI
+	dist.drive = 0.35
+	dist.post_gain = -4.0
+	AudioServer.add_bus_effect(radio, dist)
+	_radio_fx = dist
 
 
 func _loop(logical: String) -> AudioStream:
@@ -165,6 +180,71 @@ func footstep(pos: Vector3) -> void:
 	play("foley/step", pos + Vector3(0, 0.05, 0), -4.0, "SFX", false, _rng.randf_range(0.92, 1.06))
 
 
+## Depth profile: ambient beds, hull sounds, distant sounds, radio link.
+func set_scenario(i: int) -> void:
+	scenario = i
+	for b in _beds:
+		b.queue_free()
+	_beds.clear()
+	match i:
+		Scenario.SHELF:
+			_bed("shallow/reef_loop", "Exterior", -8.0)
+			_bed("shallow/ship_loop", "Exterior", -13.0)
+			_ocean_db = -3.0
+			_ocean.pitch_scale = 1.12
+			_creak_gap = Vector2(30.0, 70.0)
+			_groan_gap = Vector2(150.0, 300.0)
+			_call_gap = Vector2(60.0, 140.0)
+			_radio_gap = Vector2(80.0, 140.0)
+		Scenario.DEEP:
+			_ocean_db = -4.0
+			_ocean.pitch_scale = 1.0
+			_creak_gap = Vector2(10.0, 26.0)
+			_groan_gap = Vector2(50.0, 120.0)
+			_call_gap = Vector2(80.0, 170.0)
+			_radio_gap = Vector2(120.0, 210.0)
+		Scenario.HADAL:
+			_bed("hadal/resonance_loop", "Interior", -15.0)
+			_ocean_db = -10.0
+			_ocean.pitch_scale = 0.78
+			_creak_gap = Vector2(5.0, 14.0)
+			_groan_gap = Vector2(100.0, 220.0)
+			_call_gap = Vector2(110.0, 240.0)
+			_radio_gap = Vector2(200.0, 320.0)
+	AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Radio"), 1, i == Scenario.HADAL)
+	_next_creak = _rng.randf_range(_creak_gap.x, _creak_gap.y) * 0.5
+	_next_groan = _rng.randf_range(_groan_gap.x, _groan_gap.y)
+	_next_call = _rng.randf_range(_call_gap.x, _call_gap.y) * 0.6
+	_next_radio = minf(_next_radio, _rng.randf_range(_radio_gap.x, _radio_gap.y) * 0.4)
+
+
+func _bed(logical: String, bus: String, db: float) -> void:
+	var p := AudioStreamPlayer.new()
+	p.stream = _loop(logical)
+	p.bus = bus
+	p.volume_db = db
+	add_child(p)
+	if p.stream:
+		p.play(_rng.randf() * 3.0)
+	_beds.append(p)
+
+
+func radio_playing() -> bool:
+	return _radio.playing
+
+
+## Ocean events: what the water carries back.
+func ocean_event(kind: String, pos: Vector3) -> void:
+	match kind:
+		"puff":
+			play("shallow/fish_school" if scenario == Scenario.SHELF else "exterior/sediment", pos, -4.0, "Exterior", false, _rng.randf_range(0.8, 1.0))
+		"occlude":
+			if _rng.randf() < 0.6:
+				play("exterior/movement", pos, -6.0, "Exterior", false, _rng.randf_range(0.9, 1.1))
+		"flash":
+			pass
+
+
 ## Next topside call now (radio console), else on its own schedule.
 func radio_call() -> void:
 	if _radio.playing or not _radio_queue.is_empty():
@@ -172,9 +252,12 @@ func radio_call() -> void:
 	var i := _radio_index % RADIO_LINES.size()
 	_radio_index += 1
 	_radio_queue = [res.get_audio("radio/static"), res.get_audio_variant("radio/topside", i), res.get_audio("radio/static")]
-	subtitle.emit("TOPSIDE: " + RADIO_LINES[i], 9.0)
+	subtitle.emit(("TOPSIDE (ACOUSTIC LINK, %.0f S DELAY): " % (RigData.depth / 1500.0 * 2.0) if scenario != Scenario.SHELF else "TOPSIDE: ") + RADIO_LINES[i], 9.0)
+	RigData.log_line("RX " + RADIO_LINES[i].substr(0, 42) + "...")
+	if scenario == Scenario.HADAL:
+		_radio_queue.push_front(res.get_audio("radio/static"))
 	_radio_next()
-	_next_radio = _rng.randf_range(120.0, 210.0)
+	_next_radio = _rng.randf_range(_radio_gap.x, _radio_gap.y)
 
 
 func _radio_next() -> void:
@@ -202,6 +285,7 @@ func _process(dt: float) -> void:
 	lpe.cutoff_hz = lerpf(lpe.cutoff_hz, target_ext, 1.0 - exp(-dt * 3.0))
 	lpi.cutoff_hz = lerpf(lpi.cutoff_hz, 380.0 if outside else 20000.0, 1.0 - exp(-dt * 3.0))
 	AudioServer.set_bus_volume_db(_bus_ext, lerpf(AudioServer.get_bus_volume_db(_bus_ext), 2.0 if outside else -7.0, 1.0 - exp(-dt * 2.0)))
+	_ocean.volume_db = lerpf(_ocean.volume_db, _ocean_db, 1.0 - exp(-dt * 1.0))
 	AudioServer.set_bus_volume_db(_bus_int, lerpf(AudioServer.get_bus_volume_db(_bus_int), -12.0 if outside else 0.0, 1.0 - exp(-dt * 2.0)))
 	# machinery follows mains power: fans and pumps spin down / up
 	var pw := director.power
@@ -218,23 +302,32 @@ func _process(dt: float) -> void:
 	elif not director.alarm and _alarm.playing:
 		_alarm.stop()
 	# random structure sounds around the listener (inside the hull)
+	# the structure: settling ticks, occasional creaks, rare deep groans
 	_next_creak -= dt
 	if _next_creak <= 0.0:
-		_next_creak = _rng.randf_range(8.0, 24.0)
+		_next_creak = _rng.randf_range(_creak_gap.x, _creak_gap.y)
 		var off := Vector3(_rng.randf_range(-6, 6), _rng.randf_range(1.5, 3.2), _rng.randf_range(-6, 6))
-		if _rng.randf() < 0.55:
-			play("structure/ping", _listener_pos + off * 0.6, -8.0, "Interior", false, _rng.randf_range(0.85, 1.1))
+		var r := _rng.randf()
+		if scenario == Scenario.HADAL and r < 0.6:
+			play("hadal/settle", _listener_pos + off * 0.7, -9.0, "Interior", false, _rng.randf_range(0.8, 1.15))
+		elif r < 0.75:
+			play("structure/ping", _listener_pos + off * 0.6, -9.0 if scenario != Scenario.SHELF else -13.0, "Interior", false, _rng.randf_range(0.85, 1.1))
 		else:
-			play("structure/creak", _listener_pos + off, -5.0, "Interior", false, _rng.randf_range(0.8, 1.0))
+			play("structure/creak", _listener_pos + off, -6.0 if scenario != Scenario.SHELF else -11.0, "Interior", false, _rng.randf_range(0.75, 1.0) * (0.85 if scenario == Scenario.HADAL else 1.0))
 	_next_groan -= dt
 	if _next_groan <= 0.0:
-		_next_groan = _rng.randf_range(45.0, 110.0)
-		play("structure/groan", _listener_pos + Vector3(_rng.randf_range(-10, 10), 0, _rng.randf_range(-10, 10)), -4.0, "Interior", false, _rng.randf_range(0.8, 0.95))
+		_next_groan = _rng.randf_range(_groan_gap.x, _groan_gap.y)
+		play("structure/groan", _listener_pos + Vector3(_rng.randf_range(-10, 10), 0, _rng.randf_range(-10, 10)), -5.0, "Interior", false, _rng.randf_range(0.75, 0.9))
+	# the outside: whale song near the surface, calls at depth, knocks in the trench
 	_next_call -= dt
 	if _next_call <= 0.0:
-		_next_call = _rng.randf_range(80.0, 170.0)
+		_next_call = _rng.randf_range(_call_gap.x, _call_gap.y)
 		var a := _rng.randf() * TAU
-		play("exterior/distant_call", _listener_pos + Vector3(cos(a), -0.3, sin(a)) * 45.0, -6.0, "Exterior", false, _rng.randf_range(0.75, 0.95))
+		var where := _listener_pos + Vector3(cos(a), -0.3, sin(a)) * 45.0
+		match scenario:
+			Scenario.SHELF: play("shallow/whale", where, -8.0, "Exterior", false, _rng.randf_range(0.9, 1.05))
+			Scenario.DEEP: play("exterior/distant_call", where, -6.0, "Exterior", false, _rng.randf_range(0.75, 0.95))
+			_: play("hadal/knock", where, -7.0, "Exterior", false, _rng.randf_range(0.85, 1.0))
 	_next_radio -= dt
 	if _next_radio <= 0.0:
 		radio_call()

@@ -7,20 +7,35 @@ extends Node3D
 
 var seabed: Seabed
 var volumes: Array = []
+var scenario := Scenario.DEEP
 var _schools: Array = []   ## {mm, center, radius, speed, phase, fish: [offsets], y}
 var _solos: Array = []
 var _jellies: Array = []
+var _swarms: Array = []
 var _snow: GPUParticles3D
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
 
 
-func build(p_seabed: Seabed, p_volumes: Array) -> void:
+func build(p_seabed: Seabed, p_volumes: Array, p_scenario: int = Scenario.DEEP) -> void:
 	seabed = p_seabed
 	volumes = p_volumes
-	_rng.seed = 2024
-	_fish()
-	_jellyfish()
+	scenario = p_scenario
+	_rng.seed = 2024 + scenario
+	match scenario:
+		Scenario.SHELF:
+			_make_schools(_fish_mesh(0.3, Color(0.7, 0.74, 0.76), Color(0.92, 0.92, 0.88)), 7, 24, 3.5, 7.0)
+			_solo(_fish_mesh(0.95, Color(0.42, 0.36, 0.28), Color(0.62, 0.55, 0.45)), 0.95, 4, 2.5, 0.6)
+			_solo(_fish_mesh(0.45, Color(0.75, 0.55, 0.2), Color(0.9, 0.8, 0.55)), 0.45, 6, 6.0, 1.5)
+			_jellyfish(3, false)
+		Scenario.DEEP:
+			_make_schools(_fish_mesh(0.28, Color(0.62, 0.64, 0.66), Color(0.85, 0.85, 0.82)), 4, 16, 4.0, 7.0)
+			_solo(_fish_mesh(0.7, Color(0.45, 0.44, 0.42), Color(0.6, 0.58, 0.55)), 0.7, 6, 3.5, 0.35)
+			_jellyfish(9, true)
+		Scenario.HADAL:
+			_amphipods()
+			_solo(_snailfish_mesh(), 0.28, 5, 2.0, 0.25)
+			_jellyfish(2, true)
 	_marine_snow()
 
 
@@ -45,37 +60,81 @@ func _fish_mesh(len_m: float, c: Color, belly: Color) -> ArrayMesh:
 	return mesh
 
 
-func _fish() -> void:
-	var small := _fish_mesh(0.28, Color(0.62, 0.64, 0.66), Color(0.85, 0.85, 0.82))
-	small.surface_set_material(0, _creature_mat(0, 0.28, 9.0, 0.035))
-	var centers := [Vector3(-12.0, 1.5, 20.0), Vector3(10.0, 0.5, 22.0), Vector3(-15.0, 0.0, -14.0), Vector3(4.0, -6.0, 30.0)]
-	for c in centers:
+func _make_schools(small: ArrayMesh, n_schools: int, per: int, spread: float, beat: float) -> void:
+	for s in small.get_surface_count():
+		small.surface_set_material(s, _creature_mat(0, 0.28, 9.0, 0.035))
+	var centers := [Vector3(-12.0, 1.5, 24.0), Vector3(10.0, 0.5, 26.0), Vector3(-15.0, 0.0, -14.0), Vector3(4.0, -1.0, 32.0), Vector3(16.0, 2.5, 10.0), Vector3(-18.0, 3.0, 8.0), Vector3(0.0, 6.0, 22.0)]
+	for ci in n_schools:
+		var c: Vector3 = centers[ci % centers.size()]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = small
-		mm.instance_count = 16
+		mm.instance_count = per
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.layers = Station.LAYER_EXT
 		mmi.custom_aabb = AABB(Vector3(-40, -20, -40), Vector3(80, 40, 80))
 		add_child(mmi)
 		var offs := []
-		for i in 16:
-			offs.append(Vector3(_rng.randf_range(-1.5, 1.5), _rng.randf_range(-0.6, 0.6), _rng.randf_range(-1.5, 1.5)))
+		for i in per:
+			offs.append(Vector3(_rng.randf_range(-1.0, 1.0) * spread * 0.4, _rng.randf_range(-0.6, 0.6), _rng.randf_range(-1.0, 1.0) * spread * 0.4))
 		_schools.append({"mm": mm, "c": c, "r": _rng.randf_range(4.0, 7.0), "w": _rng.randf_range(0.08, 0.14) * (1 if _rng.randf() < 0.5 else -1), "ph": _rng.randf() * TAU, "o": offs})
-	# solitary rattail-like bottom fish, long and slow
-	var big := _fish_mesh(0.7, Color(0.45, 0.44, 0.42), Color(0.6, 0.58, 0.55))
-	big.surface_set_material(0, _creature_mat(0, 0.7, 3.5, 0.08))
-	for i in 6:
+
+
+
+## Solitary fish cruising slow loops just above the bottom.
+func _solo(big: ArrayMesh, len_m: float, count: int, beat: float, above: float) -> void:
+	for s in big.get_surface_count():
+		big.surface_set_material(s, _creature_mat(0, len_m, beat, len_m * 0.11))
+	for i in count:
 		var mi := MeshInstance3D.new()
 		mi.mesh = big
 		mi.layers = Station.LAYER_EXT
 		add_child(mi)
 		var a := _rng.randf() * TAU
-		_solos.append({"n": mi, "c": Vector3(cos(a) * _rng.randf_range(8, 30), 0, sin(a) * _rng.randf_range(8, 30) + 8.0), "r": _rng.randf_range(5, 12), "w": _rng.randf_range(0.03, 0.06), "ph": _rng.randf() * TAU})
+		_solos.append({"n": mi, "c": Vector3(cos(a) * _rng.randf_range(8, 30), 0, sin(a) * _rng.randf_range(8, 30) + 8.0), "r": _rng.randf_range(5, 12), "w": _rng.randf_range(0.03, 0.06) * (2.0 if len_m < 0.5 else 1.0), "ph": _rng.randf() * TAU, "above": above})
 
 
-func _jellyfish() -> void:
+## Hadal snailfish: pale, translucent-looking, tadpole-shaped.
+func _snailfish_mesh() -> ArrayMesh:
+	var m := VoxModel.new(Vector3(0.12, 0.12, 0.34), 0.008)
+	var c := Color(0.95, 0.82, 0.8)
+	m.ellipsoid(Vector3(0, 0.05, 0.08), Vector3(0.035, 0.035, 0.06), c, Vox.K_ORGANIC)
+	m.capsule(Vector3(0, 0.05, 0.06), Vector3(0, 0.05, -0.13), 0.03, c, Vox.K_ORGANIC, 0.006)
+	m.rbox(Vector3(0, 0.05, -0.04), Vector3(0.004, 0.035, 0.1), 0.003, c * Color(1.0, 0.95, 0.95), Vox.K_ORGANIC)
+	m.sphere(Vector3(0.022, 0.06, 0.12), 0.007, Color(0.15, 0.12, 0.12), Vox.K_ORGANIC)
+	m.sphere(Vector3(-0.022, 0.06, 0.12), 0.007, Color(0.15, 0.12, 0.12), Vox.K_ORGANIC)
+	return m.build()
+
+
+## Amphipod swarms: thousands of scavengers in the real trench; here a few
+## hundred pale shrimp-like specks hopping over the ooze near the lights.
+func _amphipods() -> void:
+	var m := VoxModel.new(Vector3(0.03, 0.02, 0.04), 0.0025)
+	var c := Color(0.95, 0.9, 0.85)
+	m.capsule(Vector3(0, 0.008, -0.012), Vector3(0, 0.01, 0.012), 0.005, c, Vox.K_ORGANIC, 0.004)
+	m.capsule(Vector3(0, 0.01, 0.012), Vector3(0, 0.004, 0.018), 0.003, c, Vox.K_ORGANIC)
+	var mesh := m.build()
+	for s in mesh.get_surface_count():
+		mesh.surface_set_material(s, _creature_mat(0, 0.03, 20.0, 0.002))
+	var centers := [Vector3(-4.0, 0, 21.0), Vector3(3.5, 0, 19.0), Vector3(-7.0, 0, 12.0)]
+	for c0 in centers:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = 90
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.layers = Station.LAYER_EXT
+		mmi.custom_aabb = AABB(Vector3(-40, -20, -40), Vector3(80, 40, 80))
+		add_child(mmi)
+		var offs := []
+		for i in 90:
+			offs.append(Vector3(_rng.randf_range(-2.5, 2.5), 0.0, _rng.randf_range(-2.5, 2.5)))
+		_swarms.append({"mm": mm, "c": c0, "o": offs, "ph": _rng.randf() * TAU})
+
+
+func _jellyfish(count: int, glowing: bool) -> void:
 	var m := VoxModel.new(Vector3(0.6, 0.8, 0.6), 0.02)
 	m.ellipsoid(Vector3(0, 0.6, 0), Vector3(0.2, 0.14, 0.2), Color(0.7, 0.8, 0.9), Vox.K_ORGANIC)
 	m.cut_sphere(Vector3(0, 0.5, 0), 0.17)
@@ -88,13 +147,13 @@ func _jellyfish() -> void:
 	mat.set_shader_parameter("glow_tint", Color(0.35, 0.75, 1.0))
 	for s in mesh.get_surface_count():
 		mesh.surface_set_material(s, mat)
-	for i in 9:
+	for i in count:
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.layers = Station.LAYER_EXT
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.set_instance_shader_parameter("phase", _rng.randf() * TAU)
-		mi.set_instance_shader_parameter("glow", _rng.randf_range(0.2, 0.9) if i % 3 == 0 else 0.05)
+		mi.set_instance_shader_parameter("glow", (_rng.randf_range(0.2, 0.9) if i % 3 == 0 else 0.05) if glowing else 0.0)
 		add_child(mi)
 		var a := _rng.randf() * TAU
 		var r := _rng.randf_range(9.0, 26.0)
@@ -106,7 +165,8 @@ func _jellyfish() -> void:
 func _marine_snow() -> void:
 	_snow = GPUParticles3D.new()
 	_snow.name = "MarineSnow"
-	_snow.amount = 4000
+	var sd := Scenario.get_data(scenario)
+	_snow.amount = sd.snow
 	_snow.lifetime = 24.0
 	_snow.preprocess = 24.0
 	_snow.local_coords = false
@@ -152,6 +212,7 @@ func _marine_snow() -> void:
 	sm.set_shader_parameter("vol_a", va)
 	sm.set_shader_parameter("vol_b", vb)
 	sm.set_shader_parameter("vol_count", mini(volumes.size(), 12))
+	sm.set_shader_parameter("flake", sd.snow_color)
 	q.material = sm
 	_snow.draw_pass_1 = q
 	add_child(_snow)
@@ -177,10 +238,18 @@ func update(dt: float, cam_pos: Vector3) -> void:
 	for s in _solos:
 		var a: float = s.ph + _t * s.w
 		var c: Vector3 = s.c + Vector3(cos(a), 0, sin(a)) * s.r
-		c.y = seabed.height(c.x, c.z) + 0.35
+		c.y = seabed.height(c.x, c.z) + float(s.get("above", 0.35))
 		var tangent := Vector3(-sin(a), 0, cos(a))
 		var n: Node3D = s.n
 		n.global_transform = Transform3D(Basis.looking_at(-tangent, Vector3.UP), c)
+	for sw in _swarms:
+		var mm: MultiMesh = sw.mm
+		for i in mm.instance_count:
+			var o: Vector3 = sw.o[i]
+			var hop := maxf(0.0, sin(_t * 3.0 + i * 1.7 + sw.ph)) * 0.12
+			var p: Vector3 = sw.c + o + Vector3(sin(_t * 0.4 + i) * 0.6, 0, cos(_t * 0.33 + i * 0.7) * 0.6)
+			p.y = seabed.height(p.x, p.z) + 0.02 + hop
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _t * 0.5 + i), p))
 	for j in _jellies:
 		var n: Node3D = j.n
 		var p: Vector3 = j.p + j.v * _t

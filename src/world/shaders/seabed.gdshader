@@ -6,6 +6,8 @@ render_mode cull_back, specular_schlick_ggx;
 uniform vec3 mud : source_color = vec3(0.42, 0.39, 0.33);
 uniform vec3 mud_dark : source_color = vec3(0.25, 0.24, 0.21);
 uniform vec3 rock : source_color = vec3(0.30, 0.29, 0.28);
+uniform float caustics = 0.0;
+uniform float ripples = 0.35;
 
 varying vec3 v_world;
 varying vec3 v_wn;
@@ -51,7 +53,16 @@ void fragment() {
 	// current ripples
 	float rip = sin(dot(p, vec2(0.8, 0.6)) * 5.0 + mid * 6.0);
 	float rip_h = rip * 0.5 + 0.5;
-	c *= 0.94 + 0.08 * rip_h;
+	c *= 1.0 - ripples * 0.25 + ripples * 0.4 * rip_h;
+	// sunlight caustics on the shelf (animated, two crossing layers)
+	if (caustics > 0.0) {
+		vec2 cp = p * 0.55;
+		float t = TIME * 0.35;
+		float c1 = abs(sin(cp.x * 3.1 + sin(cp.y * 2.3 + t) * 1.7 + t));
+		float c2 = abs(sin(cp.y * 2.7 + sin(cp.x * 1.9 - t * 1.2) * 1.9 - t * 0.8));
+		float caus = pow(1.0 - min(c1, c2), 6.0);
+		c += c * caus * caustics * 1.4 * smoothstep(0.3, 0.9, v_wn.y);
+	}
 	// burrow pocks and specks of detritus
 	vec2 cell = floor(p * 3.0);
 	vec2 f = fract(p * 3.0) - 0.5;
