@@ -37,7 +37,7 @@ func _init(p_scenario: int = Scenario.DEEP) -> void:
 func height(x: float, z: float) -> float:
 	var base := Station.SEABED_Y - 0.08
 	# levelled pad under the rig (an ellipse around the landing legs)
-	var pad := Vector2(x / 11.0, (z - 2.5) / 17.0).length()
+	var pad := Vector2((x - 0.8) / 7.5, z / 11.0).length()
 	var wild := smoothstep(0.9, 1.9, pad)
 	var h := base
 	match scenario:
@@ -190,13 +190,11 @@ func _multi(mesh: Mesh, xforms: Array, nm: String) -> MultiMeshInstance3D:
 	return mmi
 
 
-## Inside the rig's footprint (legs, hangar, dome), plus a margin.
+## Inside the rig's footprint (skid, legs, wet porch, viewport), plus a margin.
 func _near_rig(p: Vector2, margin: float) -> bool:
-	if absf(p.x) < 4.5 + margin and p.y > -12.5 - margin and p.y < 17.5 + margin:
+	if absf(p.x) < 3.4 + margin and p.y > -7.6 - margin and p.y < 7.4 + margin:
 		return true
-	if Vector2(p.x - Station.BAY_C.x, p.y).length() < 3.8 + margin:
-		return true
-	if absf(p.y) < 2.0 + margin and p.x > -7.0 - margin and p.x < 0.0:
+	if Vector2(p.x - Station.BAY_C.x, p.y - Station.BAY_C.z).length() < 2.3 + margin:
 		return true
 	return false
 

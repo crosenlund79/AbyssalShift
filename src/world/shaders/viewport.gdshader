@@ -1,0 +1,46 @@
+// Abyssal Shift VP003: thick pressure viewport (200 mm sapphire-PMMA
+// laminate). Used on both spherical faces of the bow viewport and on its
+// edge. The water behind is seen through a slight refraction offset and a
+// faint green-blue thickness tint that deepens at grazing angles (more
+// material in the line of sight); the faces add their own fresnel
+// reflections, so from inside two layered sheens betray the thickness.
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_back, specular_schlick_ggx;
+
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform vec3 tint : source_color = vec3(0.78, 0.9, 0.88);
+uniform float refraction = 0.018;
+uniform float base_alpha = 0.12;
+uniform float fresnel_alpha = 0.5;
+uniform float edge = 0.0;          // 1 = the cut edge of the laminate
+
+varying vec3 v_obj;
+
+float hash2(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+void vertex() {
+	v_obj = VERTEX;
+}
+
+void fragment() {
+	float nv = clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0);
+	float fres = pow(1.0 - nv, 4.0);
+	vec2 off = NORMAL.xy * refraction * (0.4 + 1.6 * (1.0 - nv));
+	vec3 behind = textureLod(screen_tex, SCREEN_UV - off, 0.0).rgb;
+	vec3 path_tint = mix(vec3(1.0), tint, 0.5 + 0.5 * (1.0 - nv));
+	// polishing marks and the laminate's faint internal banding
+	float band = 0.5 + 0.5 * sin(v_obj.y * 260.0 + v_obj.x * 40.0);
+	float marks = step(0.997, hash2(floor(v_obj.xz * 900.0)));
+	vec3 c = behind * path_tint * (0.86 - 0.12 * (1.0 - nv));
+	if (edge > 0.5) {
+		c = c * tint * (0.45 + 0.1 * band);
+	}
+	ALBEDO = vec3(0.0);
+	EMISSION = c;
+	ROUGHNESS = 0.03 + marks * 0.3;
+	METALLIC = 0.0;
+	SPECULAR = 0.5;
+	ALPHA = clamp(base_alpha + fres * fresnel_alpha + edge * 0.6 + marks * 0.2, 0.0, 0.92);
+}

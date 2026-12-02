@@ -16,7 +16,11 @@ static func get_mat(finish: String) -> Material:
 	if _cache.has(finish):
 		return _cache[finish]
 	var m: ShaderMaterial = ShaderMaterial.new()
-	if finish == "glass":
+	if finish == "viewport" or finish == "viewport_edge":
+		m.shader = load("res://src/world/shaders/viewport.gdshader")
+		m.set_shader_parameter("edge", 1.0 if finish == "viewport_edge" else 0.0)
+		m.render_priority = 1
+	elif finish == "glass":
 		m.shader = load("res://src/world/shaders/glass.gdshader")
 		m.set_shader_parameter("base_alpha", 0.1)
 		m.set_shader_parameter("fresnel_alpha", 0.45)

@@ -1,6 +1,6 @@
 name: Windows build
 
-# Builds the portable Windows x64 prototype (VP002 "Into the Depths") and uploads it as a downloadable
+# Builds the portable Windows x64 prototype (VP003 "Every Cubic Metre") and uploads it as a downloadable
 # artifact (extract and run AbyssalShift.exe; no Godot install needed).
 # Adapted from VoxelRacing's Windows build workflow.
 on:
@@ -32,7 +32,7 @@ jobs:
           set -euo pipefail
           version=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
           short=$(echo "${GITHUB_SHA}" | cut -c1-7)
-          echo "artifact=AbyssalShift_VP002_Windows_x64_v${version}_${short}" >> "$GITHUB_OUTPUT"
+          echo "artifact=AbyssalShift_VP003_Windows_x64_v${version}_${short}" >> "$GITHUB_OUTPUT"
 
       - name: Cache Godot and export templates
         id: cache-godot

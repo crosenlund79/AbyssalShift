@@ -1,12 +1,16 @@
 class_name Station
 extends Node3D
-## MRV-1 "Haldane": the compact mobile deep-sea research rig (VP002).
-## One engineered vehicle: a central node with a forward pressure hull
-## (laboratory, control room) ending in the observation dome, an aft hull
-## (quarters, engineering), a starboard ROV hangar with a moon pool and a
-## port diver lock; outside, a skid frame on four landing legs, syntactic
-## foam buoyancy, thrusters, pan-tilt floodlights, sonar and comms, and
-## standardised module bays for future replacement / upgrade modules.
+## MRV-1 "Haldane" (VP003 "Every Cubic Metre"): the compact mobile deep-sea
+## research rig rebuilt around ONE pressure hull, 3.0 m bore and 11 m long,
+## with a hemispherical aft end cap and a thick spherical viewport at the
+## bow. Every cubic metre of pressurised space is expensive, so there are no
+## corridors: compartments follow each other along the hull, divided by
+## reinforced web frames, and the equipment is built into the hull's curve.
+## Bow to stern: observation sphere (one couch), control station, wet lab,
+## living space, a watertight bulkhead, engineering. A short starboard trunk
+## leads to the wet porch (moon pool, ROV, winch, diver hatch). Outside:
+## foam, skid, landing legs, thrusters, floodlights, sonar, comms mast and
+## standard module bays.
 ## Builds geometry, collisions, lights, displays, sounds and interaction
 ## points; behaviour lives in LightingDirector, Soundscape and Main.
 ##
@@ -15,19 +19,24 @@ extends Node3D
 const LAYER_EXT := 1
 const LAYER_INT := 2
 
-const HUB_R := 3.0
-const TUBE_R := 2.4
-const TUBE_AXIS := 1.0
-const FORE_LEN := 8.4        ## lab 0..3.6, control 3.6..8.4 (opens into the dome)
-const AFT_LEN := 9.2         ## quarters 0..4.3, engineering 4.3..9.2
-const LAB_LEN := 3.6
-const QUARTERS_LEN := 4.3
-const BAY_C := Vector3(6.62, 0.0, 0.0)
-const BAY_R := 3.4
-const DOME_C := Vector3(0.0, 0.0, 13.3)
-const DOME_R := 3.6
-const SEABED_Y := -2.8
-const WARM := Color(1.0, 0.76, 0.52)       ## 2700 K quarters
+const R := 1.5                ## pressure hull inner radius
+const R_OUT := 1.62           ## outer skin
+const AXIS := 0.85            ## hull axis height above the deck
+const AFT_Z := -5.4           ## aft bulkhead (hemispherical end cap behind it)
+const BOW_Z := 5.6            ## viewport seat (equator of the viewport sphere)
+const VP_IN := 1.35           ## viewport inner radius: 200 mm laminate
+const VP_OUT := 1.55
+const FRAMES := [3.0, 0.2]    ## open web frames: control | lab | living
+const BULKHEAD_Z := -2.8      ## watertight bulkhead: living | engineering
+const DOOR_Z := 1.6           ## starboard trunk to the wet porch
+const BAY_C := Vector3(3.5, 0.0, 1.6)
+const BAY_R := 1.7
+const BAY_H := 2.5
+const DOME_C := Vector3(0.0, AXIS, BOW_Z)   ## viewport centre
+const SEABED_Y := -2.2
+const PIT := Vector3(0.65, 0.0, -4.95)      ## open battery hatch (engineering deck)
+const PIT_SCALE := 0.7
+const WARM := Color(1.0, 0.76, 0.52)       ## 2700 K living
 const NEUTRAL := Color(1.0, 0.92, 0.82)    ## 3500 K working spaces
 const COOL := Color(0.92, 0.96, 1.0)       ## 5000 K lab
 
@@ -50,17 +59,16 @@ var volumes: Array[Dictionary] = []         ## interior volumes {a, b, r} (cylin
 var airlock_door: Node3D
 var rov: Node3D
 var tether: MeshInstance3D
+var tether_top := Vector3.ZERO              ## winch drum exit, in the porch's frame
+var rov_tether := Vector3.ZERO              ## tether point on the ROV, in the ROV's frame
 var radio_pos := Vector3.ZERO
 
 var _hull_in: ShaderMaterial
 var _hull_out: ShaderMaterial
 var _deck: ShaderMaterial
-var _glass: ShaderMaterial
 var _frame: StandardMaterial3D
 var _frame_out: StandardMaterial3D
 var _body: StaticBody3D
-var _fore: Node3D
-var _aft: Node3D
 
 
 func build() -> void:
@@ -68,16 +76,14 @@ func build() -> void:
 	_body = StaticBody3D.new()
 	_body.name = "Collision"
 	add_child(_body)
-	_hub()
-	_fore = _tube("ForeHull", Vector3(0, 0, 2.1), 0.0, FORE_LEN, TUBE_R, TUBE_AXIS)
-	_aft = _tube("AftHull", Vector3(0, 0, -2.1), PI, AFT_LEN, TUBE_R, TUBE_AXIS)
+	_pressure_hull()
+	_viewport()
+	_control()
 	_lab()
-	_control_room()
-	_dome()
-	_quarters()
+	_living()
 	_engineering()
-	_hangar()
-	_airlock()
+	_trunk()
+	_wet_porch()
 	_exterior()
 
 
@@ -90,22 +96,26 @@ func _shader_mat(path: String) -> ShaderMaterial:
 
 
 func _materials() -> void:
+	# the trunk to the wet porch cuts through both hull skins
+	var box_min := Vector3(0.88, -0.15, DOOR_Z - 0.47)
+	var box_max := Vector3(1.97, 1.97, DOOR_Z + 0.47)
 	_hull_in = _shader_mat("res://src/world/shaders/hull.gdshader")
 	_hull_in.set_shader_parameter("paint", Color(0.82, 0.82, 0.79))
 	_hull_in.set_shader_parameter("paint_b", Color(0.78, 0.78, 0.75))
 	_hull_in.set_shader_parameter("lower_paint", Color(0.44, 0.5, 0.52))
-	_hull_in.set_shader_parameter("split_y", 0.9)
-	_hull_in.set_shader_parameter("panel", Vector2(1.1, 1.5))
-	_hull_in.set_shader_parameter("clip_r", HUB_R - 0.03)
-	_hull_in.set_shader_parameter("clip_y", 2.97)
+	_hull_in.set_shader_parameter("split_y", 0.75)
+	_hull_in.set_shader_parameter("panel", Vector2(0.9, 1.1))
+	_hull_in.set_shader_parameter("box_min", box_min)
+	_hull_in.set_shader_parameter("box_max", box_max)
 	_hull_out = _shader_mat("res://src/world/shaders/hull.gdshader")
 	_hull_out.set_shader_parameter("paint", Color(0.8, 0.8, 0.78))
 	_hull_out.set_shader_parameter("paint_b", Color(0.72, 0.72, 0.7))
 	_hull_out.set_shader_parameter("exterior", 1.0)
-	_hull_out.set_shader_parameter("panel", Vector2(1.6, 2.0))
+	_hull_out.set_shader_parameter("panel", Vector2(1.2, 1.6))
 	_hull_out.set_shader_parameter("roughness_base", 0.55)
+	_hull_out.set_shader_parameter("box_min", box_min)
+	_hull_out.set_shader_parameter("box_max", box_max)
 	_deck = _shader_mat("res://src/world/shaders/deck.gdshader")
-	_glass = _shader_mat("res://src/world/shaders/glass.gdshader")
 	_frame = StandardMaterial3D.new()
 	_frame.albedo_color = Color(0.5, 0.52, 0.51)
 	_frame.roughness = 0.5
@@ -135,27 +145,31 @@ func _collide_box(center: Vector3, size: Vector3, basis := Basis.IDENTITY) -> vo
 
 
 ## Collision ring of boxes around a vertical module (skipping door angles).
-func _wall_ring(c: Vector3, r: float, h: float, doors: Array) -> void:
-	var n := 28
+func _wall_ring(c: Vector3, r: float, h: float, doors: Array, half_w: float) -> void:
+	var n := 24
 	for i in n:
 		var a := TAU * (i + 0.5) / n
 		var skip := false
 		for d in doors:
-			if absf(angle_difference(a, d)) < 0.62 / r + PI / n:
+			if absf(angle_difference(a, d)) < half_w / r + PI / n:
 				skip = true
 		if skip:
 			continue
-		var p := c + Vector3(cos(a), 0, sin(a)) * (r + 0.1)
+		var p := c + Vector3(cos(a), 0, sin(a)) * (r + 0.2)
 		_collide_box(p + Vector3(0, h * 0.5, 0), Vector3(0.3, h, TAU * r / n + 0.1), Basis(Vector3.UP, -a))
 
 
-## Spawn a RigProps item in `parent`'s frame; optional collision box
-## (size, centred above the origin) and its screens registered.
-func _prop(parent: Node3D, kind: String, pos: Vector3, yaw_deg: float = 0.0, collide := Vector3.ZERO, layer: int = LAYER_INT, pitch_deg: float = 0.0) -> Node3D:
-	var n := RigProps.spawn(parent, kind, RigProps.xf(pos, yaw_deg, pitch_deg), layer)
+## Spawn a RigProps item in `parent`'s frame (optionally scaled); optional
+## collision box (size; built-in fittings have their back at z = 0 and
+## extend along +z) and its screens registered.
+func _prop(parent: Node3D, kind: String, pos: Vector3, yaw_deg: float = 0.0, collide := Vector3.ZERO, layer: int = LAYER_INT, pitch_deg: float = 0.0, scale := 1.0) -> Node3D:
+	var x := RigProps.xf(pos, yaw_deg, pitch_deg)
+	if scale != 1.0:
+		x.basis = x.basis.scaled(Vector3.ONE * scale)
+	var n := RigProps.spawn(parent, kind, x, layer)
 	if collide != Vector3.ZERO:
 		var g := n.global_transform
-		_collide_box(g * Vector3(0, collide.y * 0.5, 0), collide, g.basis.orthonormalized())
+		_collide_box(g * Vector3(0, collide.y * 0.5, collide.z * 0.5 / scale), collide, g.basis.orthonormalized())
 	for s in n.get_meta("screens"):
 		screens.append(s)
 		display_faces.append(s)
@@ -181,18 +195,20 @@ func _light(parent: Node3D, pos: Vector3, color: Color, energy: float, rng: floa
 	return l
 
 
-func _ceiling_lamp(parent: Node3D, pos: Vector3, yaw: float, color: Color, energy: float, shadow := false) -> void:
-	var n := _prop(parent, "ceiling_light", pos, yaw)
+## Luminaire on the hull crown with its light.
+func _ceiling_lamp(z: float, color: Color, energy: float, shadow := false) -> void:
+	var n := _prop(self, "ceiling_light", Vector3(0, AXIS + R - 0.07, z), 90.0, Vector3.ZERO, LAYER_INT, 0.0, 0.8)
 	interior_lamps.append(RigProps.mesh_of(n))
-	_light(parent, pos + Vector3(0, -0.3, 0), color, energy, 6.5, shadow)
+	_light(self, Vector3(0, AXIS + R - 0.32, z), color, energy, 4.5, shadow)
 
 
+## Emergency light on the hull side at polar angle phi (deg; 90 = crown).
 func _emergency(parent: Node3D, pos: Vector3, yaw: float) -> void:
-	var n := _prop(parent, "emergency_light", pos, yaw)
+	var n := _prop(parent, "emergency_light", pos, yaw, Vector3.ZERO, LAYER_INT, 0.0, 0.8)
 	var mi := RigProps.mesh_of(n)
 	mi.set_instance_shader_parameter("alarm_glow", 0.0)
 	emergency_lamps.append(mi)
-	var l := _light(parent, pos + Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(0, -0.1, 0.25), Color(1.0, 0.12, 0.06), 0.0, 6.5, false, "emergency")
+	var l := _light(parent, pos + Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(0, -0.1, 0.25), Color(1.0, 0.12, 0.06), 0.0, 5.0, false, "emergency")
 	l.visible = false
 
 
@@ -204,461 +220,492 @@ func _sound(name: String, pos: Vector3, db: float = 0.0, size: float = 3.0, max_
 	sounds.append({"name": name, "pos": pos, "db": db, "size": size, "max": max_d, "bus": bus})
 
 
-func _sign(parent: Node3D, text: String, pos: Vector3, yaw_deg: float, px: int = 60, color := Color(0.1, 0.1, 0.1)) -> void:
+func _sign(parent: Node3D, text: String, pos: Vector3, yaw_deg: float, px: int = 50, color := Color(0.1, 0.1, 0.1), layer := LAYER_INT, pixel := 0.0006) -> void:
 	var l := Label3D.new()
 	l.text = text
 	l.font = RigProps.label_font()
 	l.font_size = px
-	l.pixel_size = 0.0006
+	l.pixel_size = pixel
 	l.modulate = color
 	l.outline_size = 0
 	l.position = pos
 	l.rotation.y = deg_to_rad(yaw_deg)
-	l.layers = LAYER_INT
+	l.layers = layer
 	l.shaded = true
 	l.double_sided = false
 	parent.add_child(l)
 
 
-## World transform helper for a node built in a parent's local frame.
-func _w(parent: Node3D, p: Vector3) -> Vector3:
-	return parent.transform * p
+## Point on the hull's inner wall at polar angle phi (0 = starboard,
+## PI/2 = crown), inset towards the axis.
+static func _hull_pt(phi: float, z: float, inset: float = 0.0) -> Vector3:
+	return Vector3(cos(phi) * (R - inset), AXIS + sin(phi) * (R - inset), z)
 
 
-# --- hull ---------------------------------------------------------------------------------
+# --- the pressure hull --------------------------------------------------------------
 
-## Horizontal pressure hull: inner and outer skins, deck, ring frames,
-## overhead ventilation duct and cable tray, collisions.
-func _tube(tname: String, origin: Vector3, yaw: float, length: float, r: float, axis_h: float, deck := true, fittings := true) -> Node3D:
-	var n := Node3D.new()
-	n.name = tname
-	n.position = origin
-	n.rotation.y = yaw
-	add_child(n)
-	var hw := sqrt(r * r - axis_h * axis_h)
-	_mesh(n, Shapes.tube(r, length, true, -axis_h, _hull_in), Vector3(0, axis_h, 0), LAYER_INT)
-	_mesh(n, Shapes.tube(r + 0.12, length, false, 0.0, _hull_out), Vector3(0, axis_h, 0), LAYER_EXT)
-	if deck:
-		var b := BoxMesh.new()
-		b.size = Vector3(hw * 2.0, 0.06, length)
-		b.material = _deck
-		_mesh(n, b, Vector3(0, -0.03, length * 0.5), LAYER_INT)
+func _pressure_hull() -> void:
+	var L := BOW_Z - AFT_Z
+	var hull := Node3D.new()
+	hull.name = "PressureHull"
+	hull.position = Vector3(0, 0, AFT_Z)
+	add_child(hull)
+	var hw := sqrt(R * R - AXIS * AXIS)
+	_mesh(hull, Shapes.tube(R, L, true, -AXIS, _hull_in, 72), Vector3(0, AXIS, 0), LAYER_INT)
+	_mesh(hull, Shapes.tube(R_OUT, L, false, 0.0, _hull_out, 72), Vector3(0, AXIS, 0), LAYER_EXT)
+	# deck plates, in pieces around the open battery hatch in engineering
+	var ph := 0.4 * PIT_SCALE
+	var pl := 0.5 * PIT_SCALE
+	var x0 := PIT.x - ph
+	var x1 := PIT.x + ph
+	var z0 := PIT.z - pl
+	var z1 := PIT.z + pl
+	for seg in [[AFT_Z, z0, -hw, hw], [z1, BOW_Z, -hw, hw], [z0, z1, -hw, x0], [z0, z1, x1, hw]]:
+		var bm := BoxMesh.new()
+		bm.size = Vector3(seg[3] - seg[2], 0.06, seg[1] - seg[0])
+		bm.material = _deck
+		_mesh(self, bm, Vector3((seg[2] + seg[3]) * 0.5, -0.03, (seg[0] + seg[1]) * 0.5), LAYER_INT)
+	_prop(self, "floor_pit", PIT, 0.0, Vector3.ZERO, LAYER_INT, 0.0, PIT_SCALE)
+	# closely spaced ring frames inside, stiffeners outside
+	var lim := asin(-AXIS / R)
+	var z := AFT_Z + 0.5
+	while z < BOW_Z - 0.4:
+		var near_web := false
+		for fz in FRAMES + [BULKHEAD_Z]:
+			if absf(z - fz) < 0.2:
+				near_web = true
+		var at_trunk := absf(z - DOOR_Z) < 0.6   # the trunk cuts through both skins here
+		if not near_web and not at_trunk:
+			var arc := PackedVector3Array()
+			for i in 25:
+				var a := lerpf(lim, PI - lim, i / 24.0)
+				arc.append(Vector3(cos(a) * (R - 0.04), AXIS + sin(a) * (R - 0.04), z))
+			_mesh(self, Shapes.sweep(arc, 0.05, _frame, 4), Vector3.ZERO, LAYER_INT)
+		if not at_trunk:
+			var ring := PackedVector3Array()
+			for i in 32:
+				var a := TAU * i / 32.0
+				ring.append(Vector3(cos(a) * (R_OUT + 0.05), AXIS + sin(a) * (R_OUT + 0.05), z))
+			_mesh(self, Shapes.sweep(ring, 0.05, _frame_out, 6, true), Vector3.ZERO, LAYER_EXT)
+		z += 0.9
+	# overhead services follow the curve: ventilation duct (starboard),
+	# cable tray (port) and curved stowage lockers in the lab
 	var k := MeshKit.new()
-	var lim := asin(-axis_h / r)
-	var z0 := 1.05 if absf(origin.x) < 3.0 and absf(origin.z) < 3.0 and r > 2.0 else 0.6   # tubes start inside the node wall
-	var z := z0
-	while z < length - 0.3:
-		var arc := PackedVector3Array()
-		for i in 25:
-			var a := lerpf(lim, PI - lim, i / 24.0)
-			arc.append(Vector3(cos(a) * (r - 0.05), axis_h + sin(a) * (r - 0.05), z))
-		_mesh(n, Shapes.sweep(arc, 0.07, _frame, 4), Vector3.ZERO, LAYER_INT)
-		var ring := PackedVector3Array()
-		for i in 32:
-			var a := TAU * i / 32.0
-			ring.append(Vector3(cos(a) * (r + 0.13), axis_h + sin(a) * (r + 0.13), z))
-		_mesh(n, Shapes.sweep(ring, 0.06, _frame_out, 6, true), Vector3.ZERO, LAYER_EXT)
-		z += 1.5
-	if fittings and r > 2.0:
-		# ventilation duct (starboard side of the overhead) with ceiling diffusers
-		var fz0 := z0 - 0.1
-		var fl := length - 0.15 - fz0
-		var fc := fz0 + fl * 0.5
-		k.box(Vector3(0.95, 3.0, fc), Vector3(0.34, 0.2, fl), "paint", Color(0.8, 0.8, 0.78), 0.012)
-		var dz := fz0 + 0.5
-		while dz < length - 0.5:
-			k.grille(Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.95, 2.895, dz)), 0.26, 0.26, 6, Color(0.72, 0.72, 0.7))
-			k.box(Vector3(0.95, 3.0, dz + 0.55), Vector3(0.36, 0.22, 0.03), "metal", RigProps.STEEL, 0.004)
-			dz += 1.8
-		# cable tray (port side) with cable bundles
-		k.box(Vector3(-1.0, 2.86, fc), Vector3(0.36, 0.012, fl), "metal", RigProps.GREY, 0.002)
-		for s in [-1.0, 1.0]:
-			k.box(Vector3(-1.0 + s * 0.18, 2.9, fc), Vector3(0.012, 0.08, fl), "metal", RigProps.GREY, 0.002)
-		var cols := [RigProps.BLACK, RigProps.BLACK, Color(0.15, 0.2, 0.35), RigProps.ORANGE, RigProps.BLACK, Color(0.6, 0.55, 0.1)]
-		for i in cols.size():
-			var cx := -1.13 + i * 0.05
-			k.tube(PackedVector3Array([Vector3(cx, 2.88, fz0), Vector3(cx, 2.88, length - 0.15)]), 0.011 + 0.004 * (i % 2), "rubber", cols[i], 6)
-		dz = fz0 + 0.3
-		while dz < length:
-			k.box(Vector3(-1.0, 3.1, dz), Vector3(0.03, 0.4, 0.04), "metal", RigProps.GREY, 0.004)
-			dz += 1.5
-		_mesh(n, k.build(), Vector3.ZERO, LAYER_INT)
-	var xf := n.transform
-	_collide_box(xf * Vector3(0, -0.1, length * 0.5), Vector3(hw * 2.0 + 0.4, 0.2, length), xf.basis)
+	var dz0 := AFT_Z + 0.2
+	var dz1 := BOW_Z - 0.32
+	var dphi := deg_to_rad(73.0)
+	var duct := _hull_pt(dphi, 0.0, 0.1)
+	var db := Basis(Vector3.BACK, dphi - PI * 0.5)
+	k.box(Vector3(duct.x, duct.y, (dz0 + dz1) * 0.5), Vector3(0.26, 0.14, dz1 - dz0), "paint", Color(0.8, 0.8, 0.78), 0.012, db)
+	var dz := dz0 + 0.7
+	while dz < dz1 - 0.3:
+		var gp := Vector3(duct.x, duct.y, dz) + db * Vector3(0, -0.072, 0)
+		k.grille(Transform3D(db * Basis(Vector3.RIGHT, PI * 0.5), gp), 0.2, 0.22, 5, Color(0.72, 0.72, 0.7))
+		k.box(Vector3(duct.x, duct.y, dz + 0.45), Vector3(0.28, 0.16, 0.03), "metal", RigProps.STEEL, 0.004, db)
+		dz += 1.8
+	var tphi := deg_to_rad(107.0)
+	var tray := _hull_pt(tphi, 0.0, 0.1)
+	var tb := Basis(Vector3.BACK, tphi - PI * 0.5)
+	k.box(Vector3(tray.x, tray.y, (dz0 + dz1) * 0.5), Vector3(0.28, 0.012, dz1 - dz0), "metal", RigProps.GREY, 0.002, tb)
 	for s in [-1.0, 1.0]:
-		_collide_box(xf * Vector3(s * (hw + 0.1), 1.4, length * 0.5), Vector3(0.3, 2.8, length), xf.basis)
-	volumes.append({"a": xf * Vector3(0, axis_h, 0), "b": xf * Vector3(0, axis_h, length), "r": r + 0.05})
-	return n
+		k.box(Vector3(tray.x, tray.y, (dz0 + dz1) * 0.5) + tb * Vector3(s * 0.14, -0.035, 0), Vector3(0.012, 0.07, dz1 - dz0), "metal", RigProps.GREY, 0.002, tb)
+	var cols := [RigProps.BLACK, Color(0.15, 0.2, 0.35), RigProps.ORANGE, RigProps.BLACK, Color(0.6, 0.55, 0.1)]
+	for i in cols.size():
+		var o: Vector3 = Vector3(tray.x, tray.y, 0) + tb * Vector3(-0.1 + i * 0.05, -0.02, 0)
+		k.tube(PackedVector3Array([Vector3(o.x, o.y, dz0), Vector3(o.x, o.y, dz1)]), 0.011 + 0.003 * (i % 2), "rubber", cols[i], 6)
+	for loc in [[deg_to_rad(130.0), [0.6, 1.1, 1.6, 2.1, 2.6]], [deg_to_rad(50.0), [0.6, 2.6]]]:
+		var phi: float = loc[0]
+		var c0 := _hull_pt(phi, 0.0, 0.17)
+		var lb := Basis(Vector3.BACK, phi - PI * 0.5)
+		for cz in loc[1]:
+			var c := Vector3(c0.x, c0.y, cz)
+			k.box(c, Vector3(0.46, 0.3, 0.47), "paint", Color(0.84, 0.83, 0.79), 0.01, lb)
+			k.box(c + lb * Vector3(0, -0.152, 0), Vector3(0.42, 0.012, 0.43), "paint", Color(0.8, 0.79, 0.75), 0.004, lb)
+			k.box(c + lb * Vector3(0.0, -0.165, 0.15), Vector3(0.14, 0.014, 0.02), "metal", RigProps.STEEL, 0.005, lb)
+	_mesh(self, k.build(), Vector3.ZERO, LAYER_INT)
+	# web frames, the watertight bulkhead and the closed aft bulkhead
+	for fz in FRAMES:
+		_web_frame(fz, "open")
+	_web_frame(BULKHEAD_Z, "door")
+	_web_frame(AFT_Z, "closed")
+	# collisions: deck, hull sides (with the trunk opening), aft bulkhead
+	_collide_box(Vector3(0, -0.1, (AFT_Z + BOW_Z) * 0.5), Vector3(hw * 2.0 + 0.4, 0.2, L))
+	_collide_box(Vector3(-(hw + 0.12), 1.2, (AFT_Z + BOW_Z) * 0.5), Vector3(0.3, 2.4, L))
+	var dz_a := DOOR_Z - 0.47
+	var dz_b := DOOR_Z + 0.47
+	_collide_box(Vector3(hw + 0.12, 1.2, (AFT_Z + dz_a) * 0.5), Vector3(0.3, 2.4, dz_a - AFT_Z))
+	_collide_box(Vector3(hw + 0.12, 1.2, (dz_b + BOW_Z) * 0.5), Vector3(0.3, 2.4, BOW_Z - dz_b))
+	_collide_box(Vector3(0, 1.2, AFT_Z - 0.1), Vector3(3.2, 2.4, 0.2))
+	volumes.append({"a": Vector3(0, AXIS, AFT_Z), "b": Vector3(0, AXIS, BOW_Z), "r": R + 0.06})
 
 
-## Voxel bulkhead (sharp voxels, edge-aware bevels) across a tube at local
-## z: optional door opening (with a coaming) and stiffeners.
-func _bulkhead(parent: Node3D, z: float, r: float, axis_h: float, door: bool, collide := true) -> void:
-	var m := VoxModel.new(Vector3(r * 2.0 + 0.1, r * 2.0 + 0.1, 0.24), 0.05)
-	var cy := r + 0.05
-	var fy := cy - axis_h
-	m.disc_z(0.0, cy, r + 0.02, -0.06, 0.06, Color(0.8, 0.8, 0.77))
+## A web frame across the hull (sharp voxels with edge-aware bevels,
+## VoxelRacing tech): "open" = a deep ring with a wide rounded doorway,
+## "door" = watertight bulkhead with a door and coaming, "closed" = aft.
+func _web_frame(z: float, kind: String) -> void:
+	var vs := 0.04
+	var m := VoxModel.new(Vector3(R * 2.0 + 0.1, R * 2.0 + 0.1, 0.24), vs)
+	var cy := R + 0.05
+	var fy := cy - AXIS
+	m.disc_z(0.0, cy, R + 0.02, -0.07, 0.07, Color(0.78, 0.78, 0.75))
 	for y in m.g.size().y:
-		var py := (y + 0.5) * 0.05
-		if py < fy + 0.9:
+		var py := (y + 0.5) * vs
+		if py < fy + 0.75:
 			for x in m.g.size().x:
 				for zz in m.g.size().z:
 					if m.g.get_m(x, y, zz) != 0:
 						m.g.set_v(x, y, zz, Vox.SOLID, Color(0.44, 0.5, 0.52) if py > fy else Color(0.25, 0.26, 0.26))
-	if door:
-		m.carve(Vector3(-0.5, fy, -0.2), Vector3(0.5, fy + 1.95, 0.2))
-	for s in [-1.0, 1.0]:
-		m.box(Vector3(s * 1.1 - 0.05, fy - 1.0, 0.06), Vector3(s * 1.1 + 0.05, fy + 2.5, 0.1), Color(0.5, 0.52, 0.51))
+	match kind:
+		"open":
+			m.carve(Vector3(-0.95, fy, -0.2), Vector3(0.95, fy + 1.7, 0.2))
+			m.carve(Vector3(-0.65, fy + 1.7, -0.2), Vector3(0.65, fy + 2.0, 0.2))
+			for s in [-1.0, 1.0]:
+				m.disc_z(s * 0.65, fy + 1.7, 0.3, -0.2, 0.2, Color.BLACK, Vox.AIR)
+		"door":
+			m.carve(Vector3(-0.5, fy, -0.2), Vector3(0.5, fy + 1.95, 0.2))
+	if kind != "closed":
+		for s in [-1.0, 1.0]:
+			m.box(Vector3(s * 1.1 - 0.035, fy - 0.6, 0.07), Vector3(s * 1.1 + 0.035, fy + 1.5, 0.11), Color(0.5, 0.52, 0.51))
 	var mi := MeshInstance3D.new()
 	mi.mesh = m.build()
-	mi.position = Vector3(0, axis_h - cy, z)
+	mi.position = Vector3(0, AXIS - cy, z)
 	mi.layers = LAYER_INT | LAYER_EXT
-	parent.add_child(mi)
-	if door:
-		_prop(parent, "door_frame", Vector3(0, 0, z), 0.0)
-	if not collide:
-		return
-	var xf := parent.transform
-	if door:
-		for s in [-1.0, 1.0]:
-			_collide_box(xf * Vector3(s * 1.4, 1.4, z), Vector3(1.8, 2.8, 0.2), xf.basis)
-		_collide_box(xf * Vector3(0, 2.5, z), Vector3(1.2, 1.0, 0.2), xf.basis)
-	else:
-		_collide_box(xf * Vector3(0, 1.4, z), Vector3(4.6, 2.8, 0.2), xf.basis)
+	add_child(mi)
+	match kind:
+		"open":
+			for s in [-1.0, 1.0]:
+				_collide_box(Vector3(s * 1.18, 1.2, z), Vector3(0.3, 2.4, 0.16))
+		"door":
+			_prop(self, "door_frame", Vector3(0, 0, z), 0.0)
+			for s in [-1.0, 1.0]:
+				_collide_box(Vector3(s * 0.95, 1.2, z), Vector3(0.9, 2.4, 0.2))
+			_collide_box(Vector3(0, 2.2, z), Vector3(1.2, 0.5, 0.2))
 
 
-## Vertical module (hub, hangar): walls, deck (optional moon pool), ceiling.
-func _vmodule(c: Vector3, r: float, h: float, doors: Array, deck_hole: float = 0.0) -> Node3D:
-	var n := Node3D.new()
-	n.position = c
-	add_child(n)
-	_mesh(n, Shapes.vwall(r, h, doors, true, _hull_in), Vector3.ZERO, LAYER_INT)
-	_mesh(n, Shapes.vwall(r + 0.15, h + 0.15, doors, false, _hull_out, 96, -2.0), Vector3.ZERO, LAYER_EXT)
-	_mesh(n, Shapes.disc(r, 0.0, true, _deck, deck_hole), Vector3.ZERO, LAYER_INT)
-	_mesh(n, Shapes.disc(r, h, false, _hull_in), Vector3.ZERO, LAYER_INT)
-	_mesh(n, Shapes.disc(r + 0.15, h + 0.15, true, _hull_out), Vector3.ZERO, LAYER_EXT)
-	var ring := PackedVector3Array()
-	for i in 48:
-		var a := TAU * i / 48.0
-		ring.append(Vector3(cos(a) * (r - 0.1), h - 0.1, sin(a) * (r - 0.1)))
-	_mesh(n, Shapes.sweep(ring, 0.08, _frame, 4, true), Vector3.ZERO, LAYER_INT)
-	for i in 8:
-		var a := TAU * i / 8.0 + PI / 8.0
-		var p := PackedVector3Array([Vector3(cos(a) * 0.5, h - 0.08, sin(a) * 0.5), Vector3(cos(a) * (r - 0.1), h - 0.08, sin(a) * (r - 0.1))])
-		_mesh(n, Shapes.sweep(p, 0.06, _frame, 4), Vector3.ZERO, LAYER_INT)
-	var dangles := []
-	for d in doors:
-		dangles.append(d[0])
-	_wall_ring(c, r, 3.0, dangles)
-	if deck_hole <= 0.0:
-		_collide_box(c + Vector3(0, -0.1, 0), Vector3(r * 2.0, 0.2, r * 2.0))
-	volumes.append({"a": c, "b": c + Vector3(0, h, 0), "r": r + 0.1})
-	return n
+# --- the bow viewport (observation sphere) -------------------------------------------
+
+func _viewport() -> void:
+	var c := DOME_C
+	var ax := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), c)   # lathe +Y -> world +Z
+	# the laminate: outer face (equator to pole, normals out), inner face
+	# (pole to equator, normals in), and the exposed seat edge
+	var k := MeshKit.new()
+	var outer := PackedVector2Array()
+	var inner := PackedVector2Array()
+	for i in 33:
+		var e := PI * 0.5 * i / 32.0
+		outer.append(Vector2(cos(e), sin(e)) * VP_OUT)
+		var e2 := PI * 0.5 * (1.0 - i / 32.0)
+		inner.append(Vector2(cos(e2), sin(e2)) * VP_IN)
+	k.lathe(ax, outer, "viewport", Color.WHITE, 72)
+	k.lathe(ax, inner, "viewport", Color.WHITE, 72)
+	k.lathe(ax, PackedVector2Array([Vector2(VP_IN, 0.002), Vector2(VP_OUT, 0.002)]), "viewport_edge", Color.WHITE, 72)
+	var glass := _mesh(self, k.build(), Vector3.ZERO, LAYER_INT | LAYER_EXT)
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# hull end flange (the seat), outer retaining ring clamping the laminate
+	# with 36 studs, seals, gussets and painted witness marks
+	var f := MeshKit.new()
+	var steel := Color(0.42, 0.43, 0.42)
+	f.ring(c + Vector3(0, 0, -0.3), c, R_OUT + 0.2, R_OUT + 0.2 - 1.4, "paint", steel, 72)
+	f.ring(c + Vector3(0, 0, 0.0), c + Vector3(0, 0, 0.22), R_OUT + 0.22, 0.3, "paint", steel, 72)
+	f.torus(c + Vector3(0, 0, 0.005), Vector3.BACK, VP_OUT - 0.03, 0.022, "rubber", RigProps.BLACK, 72, 6)
+	f.torus(c + Vector3(0, 0, -0.302), Vector3.BACK, R + 0.01, 0.015, "rubber", RigProps.BLACK, 72, 6)
+	var studs_out := []
+	var studs_in := []
+	for i in 36:
+		var a := TAU * i / 36.0
+		studs_out.append(c + Vector3(cos(a), sin(a), 0) * (R_OUT + 0.07) + Vector3(0, 0, 0.22))
+		studs_in.append(c + Vector3(cos(a), sin(a), 0) * (1.45) + Vector3(0, 0, -0.3))
+	f.screws(studs_out, Vector3.BACK, 0.028, "metal", RigProps.STEEL, true)
+	f.screws(studs_in, Vector3.FORWARD, 0.022, "metal", RigProps.STEEL, true)
+	for i in 12:
+		var a := TAU * i / 12.0 + PI / 12.0
+		var d := Vector3(cos(a), sin(a), 0)
+		f.box(c + d * (R_OUT + 0.06) + Vector3(0, 0, -0.55), Vector3(0.12, 0.05, 0.5), "paint", steel, 0.01, Basis(Vector3.BACK, a))
+	for i in 12:
+		var a := TAU * i / 12.0 + deg_to_rad(5.0)
+		f.box(c + Vector3(cos(a), sin(a), 0) * 1.45 + Vector3(0, 0, -0.302), Vector3(0.01, 0.07, 0.003), "label", Color(0.85, 0.1, 0.06), 0.0, Basis(Vector3.BACK, a - PI * 0.5))
+		f.box(c + Vector3(cos(a), sin(a), 0) * 1.72 + Vector3(0, 0, 0.222), Vector3(0.012, 0.12, 0.003), "label", Color(0.92, 0.9, 0.85), 0.0, Basis(Vector3.BACK, a - PI * 0.5))
+	_mesh(self, f.build(), Vector3.ZERO, LAYER_INT | LAYER_EXT)
+	# inspection placard on the hull wall beside the seat, facing the axis
+	var pphi := deg_to_rad(32.0)
+	var pn := Vector3(-cos(pphi), -sin(pphi), 0.0)
+	var plate := _prop(self, "viewport_plate", _hull_pt(pphi, BOW_Z - 0.55, 0.012), 0.0)
+	plate.basis = Basis.looking_at(-pn, Vector3(-sin(pphi), cos(pphi), 0.0))
+	_sign(self, "VP-1  ·  NO TOOLS ON ACRYLIC  ·  DO NOT STEP", c + Vector3(0, R_OUT + 0.1, 0.223), 0.0, 90, Color(0.92, 0.9, 0.85), LAYER_EXT)
+	# observation platform: a raised plate, knee rail clear of the acrylic,
+	# warm LED cove; one couch on its pedestal facing the sea
+	var pk := MeshKit.new()
+	var pc := Vector3(0, 0, BOW_Z)
+	pk.cyl(pc + Vector3(0, -0.03, 0), pc + Vector3(0, 0.008, 0), 1.03, "metal", Color(0.36, 0.37, 0.36), 48, 0.004)
+	var rail := PackedVector3Array()
+	for i in 25:
+		var a := lerpf(0.3, PI - 0.3, i / 24.0)
+		rail.append(pc + Vector3(cos(a) * 0.95, 0.42, sin(a) * 0.95))
+	pk.tube(rail, 0.018, "chrome", RigProps.STEEL, 8)
+	for i in 5:
+		var a := lerpf(0.3, PI - 0.3, i / 4.0)
+		pk.cyl(pc + Vector3(cos(a) * 0.95, 0.0, sin(a) * 0.95), pc + Vector3(cos(a) * 0.95, 0.42, sin(a) * 0.95), 0.016, "chrome", RigProps.STEEL, 8)
+	var pm := _mesh(self, pk.build(), Vector3.ZERO, LAYER_INT)
+	var ck := MeshKit.new()
+	var cove := PackedVector3Array()
+	for i in 25:
+		var a := lerpf(0.3, PI - 0.3, i / 24.0)
+		cove.append(pc + Vector3(cos(a) * 0.93, 0.02, sin(a) * 0.93))
+	ck.tube(cove, 0.008, "lamp", Color(0.45, 0.3, 0.18), 6)
+	interior_lamps.append(_mesh(self, ck.build(), Vector3.ZERO, LAYER_INT))
+	pm.name = "ObsPlatform"
+	_prop(self, "obs_couch", Vector3(0, 0.008, BOW_Z - 0.25), 0.0)
+	# gooseneck reading light clamped to the rail beside the couch
+	var lk := MeshKit.new()
+	var lp := pc + Vector3(cos(PI - 0.3) * 0.95, 0.42, sin(PI - 0.3) * 0.95)
+	lk.box(lp + Vector3(0, 0.0, 0.0), Vector3(0.05, 0.06, 0.05), "metal", RigProps.DARK, 0.006)
+	lk.tube(MeshKit.bend([lp, lp + Vector3(0.0, 0.45, 0.0), lp + Vector3(0.22, 0.62, 0.05)], 0.12), 0.006, "metal", RigProps.DARK, 6)
+	var head := lp + Vector3(0.22, 0.62, 0.05)
+	lk.lathe(MeshKit._frame(head, head + Vector3(0.04, -0.05, 0.0)), PackedVector2Array([Vector2(0.01, 0), Vector2(0.03, 0.05), Vector2(0.035, 0.06)]), "metal", RigProps.DARK, 14)
+	lk.cyl(head + Vector3(0.035, -0.045, 0), head + Vector3(0.037, -0.05, 0), 0.024, "glow", RigProps.LED_W, 12)
+	desk_lamp_mesh = _mesh(self, lk.build(), Vector3.ZERO, LAYER_INT)
+	desk_lamp = _light(self, head + Vector3(0.05, -0.12, 0.0), WARM, 0.35, 2.4, true)
+	seats.append({"eye": Vector3(0, 1.14, BOW_Z - 0.33), "yaw": 0.0, "prompt": "Sit"})
+	_interact(Vector3(0, 0.75, BOW_Z - 0.2), "Sit and watch the ocean", "sit:0", 0.45)
+	_interact(head, "Reading light", "desk_lamp", 0.15)
+	_light(self, pc + Vector3(0, 0.25, 0.6), WARM, 0.2, 2.2)
+	var halo := _light(self, Vector3(0, 1.4, BOW_Z + 0.9), WARM, 0.12, 3.5)
+	halo.light_cull_mask = LAYER_EXT
+	halo.light_volumetric_fog_energy = 0.1
+	# platform deck, and keep the occupant off the acrylic
+	_collide_box(Vector3(0, -0.1, BOW_Z + 0.55), Vector3(2.2, 0.2, 1.3))
+	_collide_box(Vector3(0, 1.2, BOW_Z + 1.1), Vector3(2.4, 2.4, 0.2))
+	for s in [-1.0, 1.0]:
+		_collide_box(Vector3(s * 1.02, 1.2, BOW_Z + 0.5), Vector3(0.2, 2.4, 1.0))
+	volumes.append({"a": Vector3(0, AXIS, BOW_Z - 0.1), "b": Vector3(0, AXIS, BOW_Z + VP_OUT + 0.05), "r": VP_OUT + 0.05})
+	_sound("exterior/dome_loop", Vector3(0, 1.3, BOW_Z + 0.8), -8.0, 2.5, 9.0, "Interior")
 
 
-func _door_frame_v(c: Vector3, r: float, angle: float) -> void:
-	var p := c + Vector3(cos(angle), 0, sin(angle)) * (r + 0.07)
-	_prop(self, "door_frame", p, rad_to_deg(PI * 0.5 - angle), Vector3.ZERO, LAYER_INT | LAYER_EXT)
+# --- compartments -------------------------------------------------------------------------
 
+func _control() -> void:
+	_prop(self, "console_rov_c", Vector3(-1.27, 0, 4.2), 90.0, Vector3(1.5, 1.0, 0.55))
+	_prop(self, "console_sys_c", Vector3(1.27, 0, 4.15), -90.0, Vector3(1.6, 1.0, 0.55))
+	_prop(self, "chair", Vector3(-0.36, 0, 4.2), -90.0, Vector3.ZERO, LAYER_INT, 0.0, 0.92)
+	_ceiling_lamp(4.15, NEUTRAL, 0.5, true)
+	for p in [Vector3(-0.75, 1.3, 4.2), Vector3(0.75, 1.3, 4.15)]:
+		var gl := _light(self, p, Color(0.6, 0.85, 1.0), 0.16, 1.8)
+		gl.light_specular = 0.2
+	_emergency(self, _hull_pt(deg_to_rad(80.0), 3.25, 0.05), 0.0)
+	radio_pos = Vector3(1.0, 0.95, 4.6)
+	_interact(Vector3(-0.92, 0.9, 3.75), "ROV lights and cameras", "rov_lights", 0.22)
+	_interact(Vector3(-0.98, 1.35, 4.2), "Exterior inspection camera", "camera", 0.3)
+	_interact(Vector3(0.92, 0.95, 4.55), "Topside radio / acoustic modem", "radio", 0.22)
+	_interact(Vector3(0.95, 0.8, 3.53), "Main breaker (blackout test)", "blackout", 0.14)
+	_interact(Vector3(0.92, 0.95, 3.7), "Exterior floodlights", "toggle_floods", 0.2)
+	_interact(Vector3(0.95, 1.2, 4.15), "Interior lights", "toggle_interior", 0.18)
+	_interact(Vector3(0.9, 0.82, 3.95), "Depth scenario selector", "depth", 0.16)
+	_sign(self, "CONTROL", Vector3(0, 2.12, FRAMES[0] + 0.12), 0.0, 44)
+	_sound("interior/instruments_loop", Vector3(0, 1.2, 4.2), -8.0, 2.0, 8.0)
+	_sound("interior/vent_loop", Vector3(0.4, 2.1, 4.5), -15.0, 1.6, 8.0)
 
-# --- node ------------------------------------------------------------------------------------
-
-func _hub() -> void:
-	var doors := [[PI * 0.5, 0.5, 1.95], [PI * 1.5, 0.5, 1.95], [0.0, 0.5, 1.95], [PI, 0.5, 1.95]]
-	var hub := _vmodule(Vector3.ZERO, HUB_R, 3.0, doors)
-	hub.name = "Node"
-	for d in doors:
-		_door_frame_v(Vector3.ZERO, HUB_R, d[0])
-	_ceiling_lamp(hub, Vector3(0, 2.93, 0), 0.0, NEUTRAL, 0.9, false)
-	_emergency(hub, Vector3(-2.0, 2.4, 2.05), 135.0)
-	# escape trunk: a ladder up to the top hatch between the bow and port doors
-	_prop(hub, "ladder", Vector3(-1.95, 0, 1.95), 135.0)
-	_prop(hub, "extinguisher", Vector3(2.35, 0.2, 1.55), -125.0)
-	_prop(hub, "emergency_case", Vector3(2.45, 1.0, -1.45), -55.0)
-	_prop(hub, "dive_suit", Vector3(-2.1, 0, -1.75), 50.0, Vector3(0.5, 1.8, 0.4))
-	_prop(hub, "penetrators", Vector3(1.9, 2.25, -2.15), -40.0)
-	_sign(hub, "FWD  ·  LAB  ·  CONTROL  ·  DOME", Vector3(0, 2.25, 2.88), 180.0, 52)
-	_sign(hub, "AFT  ·  QUARTERS  ·  ENGINEERING", Vector3(0, 2.25, -2.88), 0.0, 52)
-	_sign(hub, "STBD  ·  ROV HANGAR", Vector3(2.88, 2.25, 0), -90.0, 52)
-	_sign(hub, "PORT  ·  DIVER LOCK", Vector3(-2.88, 2.25, 0), 90.0, 52)
-	_sign(hub, "MRV-1 HALDANE", Vector3(2.0, 2.65, 2.1), -135.0, 70, Color(0.45, 0.12, 0.06))
-	_sound("interior/vent_loop", Vector3(0, 2.8, 0), -11.0, 2.5, 14.0)
-
-
-# --- forward hull: laboratory and control room ----------------------------------------------
 
 func _lab() -> void:
-	var t := _fore
-	_bulkhead(t, LAB_LEN, TUBE_R, TUBE_AXIS, true)
-	_prop(t, "lab_bench", Vector3(-1.75, 0, 1.85), 90.0, Vector3(2.2, 0.9, 0.75))
-	_prop(t, "microscope", Vector3(-1.6, 0.855, 1.15), 95.0)
-	_prop(t, "bench_instruments", Vector3(-1.62, 0.855, 2.55), 90.0)
-	_prop(t, "freezer", Vector3(1.78, 0, 0.75), -90.0, Vector3(0.75, 1.9, 0.8))
-	_prop(t, "specimens", Vector3(1.95, 0, 2.15), -90.0, Vector3(1.0, 1.9, 0.38))
-	_prop(t, "chair", Vector3(-0.85, 0, 1.3), -70.0)
-	_ceiling_lamp(t, Vector3(0, 3.33, 1.0), 90.0, COOL, 0.9, true)
-	_ceiling_lamp(t, Vector3(0, 3.33, 2.7), 90.0, COOL, 0.8)
-	var task := _light(t, Vector3(-1.5, 1.6, 1.8), COOL, 0.35, 2.2)
-	_emergency(t, Vector3(-0.0, 3.1, 0.25), 0.0)
-	_sign(t, "RESEARCH LABORATORY", Vector3(0, 2.35, LAB_LEN - 0.14), 180.0, 56)
-	_sign(t, "RESEARCH LABORATORY", Vector3(0, 2.35, LAB_LEN + 0.14), 0.0, 56)
-	_interact(_w(t, Vector3(-1.6, 1.25, 1.15)), "Microscope (specimen B-0417)", "microscope", 0.25)
-	_interact(_w(t, Vector3(1.4, 1.5, 0.75)), "-80 °C sample freezer", "freezer", 0.35)
-	_sound("lab/centrifuge_loop", _w(t, Vector3(-1.6, 1.0, 2.55)), -16.0, 1.2, 6.0)
-	_sound("interior/hum_loop", _w(t, Vector3(1.6, 1.2, 0.75)), -15.0, 1.5, 7.0)
-	task.name = "LabTask"
+	_prop(self, "lab_c", Vector3(-1.27, 0, 1.6), 90.0, Vector3(1.7, 1.0, 0.55))
+	_ceiling_lamp(1.6, COOL, 0.65, true)
+	_light(self, Vector3(-0.75, 1.4, 1.6), COOL, 0.28, 2.0)
+	_prop(self, "extinguisher", Vector3(1.18, 0.2, 0.55), -90.0)
+	_prop(self, "emergency_case", Vector3(1.2, 0.95, 2.65), -90.0, Vector3.ZERO, LAYER_INT, 0.0, 0.8)
+	_emergency(self, _hull_pt(deg_to_rad(100.0), 0.45, 0.05), 180.0)
+	_sign(self, "WET LAB", Vector3(0, 2.12, FRAMES[0] - 0.12), 180.0, 44)
+	_sign(self, "WET LAB", Vector3(0, 2.12, FRAMES[1] + 0.12), 0.0, 44)
+	_interact(Vector3(-0.97, 1.15, 2.05), "Microscope (specimen B-0417)", "microscope", 0.2)
+	_interact(Vector3(-0.8, 0.55, 1.8), "-80 °C sample store", "freezer", 0.3)
+	_sound("lab/centrifuge_loop", Vector3(-1.0, 1.0, 1.9), -17.0, 1.0, 5.0)
+	_sound("interior/hum_loop", Vector3(-1.0, 0.4, 1.4), -18.0, 1.0, 4.0)
 
 
-func _control_room() -> void:
-	var t := _fore
-	_prop(t, "console_rov", Vector3(-1.5, 0, 6.05), 90.0, Vector3(1.65, 1.2, 0.85))
-	_prop(t, "chair", Vector3(-0.62, 0, 6.05), -90.0)
-	_prop(t, "console_comms", Vector3(1.5, 0, 5.2), -90.0, Vector3(1.45, 1.2, 0.85))
-	_prop(t, "console_nav", Vector3(1.5, 0, 7.15), -90.0, Vector3(1.25, 1.2, 0.85))
-	_prop(t, "chair", Vector3(0.7, 0, 5.4), 105.0)
-	_prop(t, "rack", Vector3(-1.75, 0, 4.25), 90.0, Vector3(0.6, 2.0, 0.7))
-	_ceiling_lamp(t, Vector3(0, 3.33, 4.6), 90.0, NEUTRAL, 0.6, true)
-	_ceiling_lamp(t, Vector3(0, 3.33, 6.9), 90.0, NEUTRAL, 0.5)
-	for p in [Vector3(-1.0, 1.5, 6.05), Vector3(1.0, 1.5, 5.2), Vector3(1.0, 1.5, 7.15)]:
-		var gl := _light(t, p, Color(0.6, 0.85, 1.0), 0.25, 2.2)
-		gl.light_specular = 0.2
-	_emergency(t, Vector3(-1.6, 2.6, 7.6), 90.0)
-	_emergency(t, Vector3(1.6, 2.6, 4.2), -90.0)
-	_sign(t, "CONTROL", Vector3(0, 2.35, LAB_LEN + 0.14), 0.0, 56)
-	var g := t.transform
-	radio_pos = g * Vector3(1.35, 1.0, 5.6)
-	# console panel points (consoles face the aisle: rov faces +x, the others -x)
-	_interact(g * Vector3(-1.2, 0.98, 5.55), "ROV lights and camera", "rov_lights", 0.25)
-	_interact(g * Vector3(-1.05, 1.5, 6.05), "Exterior inspection camera", "camera", 0.35)
-	_interact(g * Vector3(1.2, 0.98, 5.65), "Topside radio / acoustic modem", "radio", 0.3)
-	_interact(g * Vector3(1.2, 0.98, 4.75), "Main breaker (blackout test)", "blackout", 0.25)
-	_interact(g * Vector3(1.2, 0.98, 7.45), "Exterior floodlights", "toggle_floods", 0.25)
-	_interact(g * Vector3(1.2, 0.98, 6.85), "Interior lights", "toggle_interior", 0.22)
-	_interact(g * Vector3(1.12, 1.15, 7.15), "Depth scenario selector", "depth", 0.25)
-	_sound("interior/instruments_loop", g * Vector3(0, 1.2, 6.0), -7.0, 2.0, 9.0)
-	_sound("interior/hum_loop", g * Vector3(-1.7, 1.0, 4.25), -11.0, 1.8, 8.0)
-	_sound("interior/vent_loop", g * Vector3(0.95, 2.9, 5.5), -14.0, 2.0, 10.0)
-
-
-func _dome() -> void:
-	var n := Node3D.new()
-	n.name = "Dome"
-	n.position = DOME_C
-	add_child(n)
-	var door := [[PI * 1.5, 1.3, 0.01]]
-	_mesh(n, Shapes.vwall(DOME_R + 0.15, 0.0, door, false, _hull_out, 96, -2.0), Vector3.ZERO, LAYER_EXT)
-	_mesh(n, Shapes.disc(DOME_R, 0.0, true, _deck), Vector3.ZERO, LAYER_INT)
-	var glass := Shapes.dome(DOME_R, false, _glass)
-	var gmat := _glass.duplicate() as ShaderMaterial
-	gmat.set_shader_parameter("cut_a", Vector3(0, TUBE_AXIS, 6.0))
-	gmat.set_shader_parameter("cut_b", Vector3(0, TUBE_AXIS, DOME_C.z - 2.0))
-	gmat.set_shader_parameter("cut_r", TUBE_R + 0.2)
-	gmat.set_shader_parameter("base_alpha", 0.045)
-	gmat.set_shader_parameter("fresnel_alpha", 0.42)
-	glass.surface_set_material(0, gmat)
-	var gi := _mesh(n, glass, Vector3.ZERO, LAYER_INT | LAYER_EXT)
-	gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	# reinforced framing: base flange with bolt circle, box-section meridian
-	# frames, a latitude ring and the crown boss (MeshKit)
-	var k := MeshKit.new()
-	var base := PackedVector3Array()
-	for i in 96:
-		var a := TAU * i / 96.0
-		base.append(Vector3(cos(a) * (DOME_R + 0.08), 0.02, sin(a) * (DOME_R + 0.08)))
-	k.tube(base, 0.12, "paint", Color(0.42, 0.43, 0.42), 6, true)
-	var bolts := []
-	for i in 72:
-		var a := TAU * i / 72.0
-		if absf(angle_difference(a, PI * 1.5)) < 0.75:
-			continue
-		bolts.append(Vector3(cos(a) * (DOME_R - 0.06), 0.11, sin(a) * (DOME_R - 0.06)))
-	k.screws(bolts, Vector3.UP, 0.018, "metal", RigProps.STEEL, true)
-	for i in 10:
-		var a := TAU * i / 10.0 + PI / 10.0
-		if absf(angle_difference(a, PI * 1.5)) < 0.55:
-			continue
-		var pts := PackedVector3Array()
-		for j in 21:
-			var e := (PI * 0.5 - 0.16) * j / 20.0
-			pts.append(Vector3(cos(a) * cos(e), sin(e), sin(a) * cos(e)) * (DOME_R + 0.04))
-		k.tube(pts, 0.075, "paint", Color(0.42, 0.43, 0.42), 4)
-	var lat := PackedVector3Array()
-	for i in 72:
-		var a := TAU * i / 72.0
-		lat.append(Vector3(cos(a) * DOME_R * 0.72, DOME_R * 0.69, sin(a) * DOME_R * 0.72))
-	k.tube(lat, 0.06, "paint", Color(0.42, 0.43, 0.42), 6, true)
-	k.cyl(Vector3(0, DOME_R - 0.15, 0), Vector3(0, DOME_R + 0.12, 0), 0.6, "paint", Color(0.42, 0.43, 0.42), 36, 0.05)
-	k.torus(Vector3(0, DOME_R - 0.15, 0), Vector3.UP, 0.6, 0.03, "rubber", RigProps.BLACK, 36, 6)
-	# rubber gasket where the acrylic seats on the flange
-	k.torus(Vector3(0, 0.12, 0), Vector3.UP, DOME_R, 0.02, "rubber", RigProps.BLACK, 96, 6)
-	# warm LED cove around the base (lamp finish)
-	var cove := PackedVector3Array()
-	for i in 72:
-		var a := TAU * i / 72.0
-		if absf(angle_difference(a, PI * 1.5)) < 0.8:
-			continue
-		cove.append(Vector3(cos(a) * (DOME_R - 0.25), 0.05, sin(a) * (DOME_R - 0.25)))
-	k.tube(cove, 0.01, "lamp", Color(0.45, 0.3, 0.18), 6)
-	var dk := _mesh(n, k.build(), Vector3.ZERO, LAYER_INT | LAYER_EXT)
-	interior_lamps.append(dk)
-	# a soft rug, two lounge chairs and a side table, facing forward
-	var rk := MeshKit.new()
-	rk.cyl(Vector3(0, 0, 1.0), Vector3(0, 0.012, 1.0), 1.6, "fabric", Color(0.3, 0.27, 0.25), 48, 0.006)
-	_mesh(n, rk.build(), Vector3.ZERO, LAYER_INT)
-	_prop(n, "lounge", Vector3(-0.85, 0.012, 1.15), 8.0)
-	_prop(n, "lounge", Vector3(0.85, 0.012, 1.15), -8.0)
-	var tbl := _prop(n, "dome_table", Vector3(0.0, 0.012, 0.8), 0.0)
-	desk_lamp_mesh = RigProps.mesh_of(tbl)
-	desk_lamp = _light(n, Vector3(0.1, 0.95, 0.68), WARM, 0.45, 3.2, true)
-	seats.append({"eye": n.transform * Vector3(-0.85, 1.12, 0.98), "yaw": deg_to_rad(8.0), "prompt": "Sit"})
-	seats.append({"eye": n.transform * Vector3(0.85, 1.12, 0.98), "yaw": deg_to_rad(-8.0), "prompt": "Sit"})
-	_interact(n.transform * Vector3(-0.85, 0.75, 1.2), "Sit and watch the ocean", "sit:0", 0.5)
-	_interact(n.transform * Vector3(0.85, 0.75, 1.2), "Sit and watch the ocean", "sit:1", 0.5)
-	_interact(n.transform * Vector3(0.1, 0.9, 0.68), "Reading lamp", "desk_lamp", 0.2)
-	for a in [0.6, 2.55]:
-		_light(n, Vector3(cos(a) * (DOME_R - 0.4), 0.25, sin(a) * (DOME_R - 0.4)), WARM, 0.35, 3.0)
-	var halo := _light(n, Vector3(0, 2.5, 0), WARM, 0.25, 7.0)
-	halo.light_cull_mask = LAYER_EXT
-	halo.light_volumetric_fog_energy = 0.4
-	_emergency(n, Vector3(-1.2, 0.25, -2.6), 160.0)
-	_wall_ring(DOME_C, DOME_R - 0.12, 3.0, [PI * 1.5])
-	_collide_box(DOME_C + Vector3(0, -0.1, 0), Vector3(DOME_R * 2.0, 0.2, DOME_R * 2.0))
-	volumes.append({"a": DOME_C, "b": DOME_C + Vector3(0, DOME_R, 0), "r": DOME_R + 0.1})
-	_sound("exterior/dome_loop", DOME_C + Vector3(0, 1.8, 1.5), -7.0, 3.0, 12.0, "Interior")
-
-
-# --- aft hull: quarters and engineering ------------------------------------------------------
-
-func _quarters() -> void:
-	var t := _aft   # local +x = world port (west), +z = world aft
-	_prop(t, "bunk", Vector3(-1.72, 0, 1.75), 90.0, Vector3(2.0, 0.75, 0.85))
-	_prop(t, "personal", Vector3(-2.05, 0.0, 2.2), 90.0)
-	_prop(t, "galley", Vector3(1.78, 0, 1.25), -90.0, Vector3(1.8, 0.9, 0.62))
-	_prop(t, "dinette", Vector3(1.5, 0, 3.25), -90.0, Vector3(0.62, 0.75, 1.9))
-	_prop(t, "locker", Vector3(-1.85, 0, 3.6), 90.0, Vector3(0.5, 1.9, 0.5))
-	_ceiling_lamp(t, Vector3(0, 3.33, 2.1), 90.0, WARM, 0.75, true)
-	var wl := _prop(t, "bulkhead_light", Vector3(2.1, 1.7, 3.25), -90.0)
-	interior_lamps.append(RigProps.mesh_of(wl))
-	_light(t, Vector3(1.7, 1.7, 3.25), WARM, 0.6, 3.5)
-	_light(t, Vector3(1.55, 1.2, 1.25), WARM, 0.3, 2.0)        # under-cabinet glow
-	_light(t, Vector3(-1.4, 1.1, 1.0), WARM, 0.35, 2.4, true)  # bunk reading lamp
-	_emergency(t, Vector3(0, 3.1, 0.3), 0.0)
-	_sign(t, "QUARTERS", Vector3(0, 2.35, QUARTERS_LEN - 0.14), 180.0, 56)
-	_sign(t, "ENGINEERING", Vector3(0, 2.35, QUARTERS_LEN + 0.14), 0.0, 56)
-	_bulkhead(t, QUARTERS_LEN, TUBE_R, TUBE_AXIS, true)
-	var g := t.transform
-	_interact(g * Vector3(1.6, 1.15, 1.45), "Espresso machine", "coffee", 0.25)
-	_interact(g * Vector3(-1.3, 1.25, 1.05), "Bunk reading lamp", "work_lamp_bunk", 0.2)
-	_sound("interior/vent_loop", g * Vector3(0.95, 2.9, 2.0), -17.0, 2.0, 9.0)
-	_sound("interior/hum_loop", g * Vector3(1.7, 0.6, 0.6), -21.0, 1.0, 4.0)
+func _living() -> void:
+	_prop(self, "bunk_recess", Vector3(-1.29, 0, -1.4), 90.0, Vector3(1.95, 0.75, 0.78))
+	_prop(self, "galley_c", Vector3(1.28, 0, -0.55), -90.0, Vector3(1.0, 0.9, 0.52))
+	_prop(self, "fold_table", Vector3(1.28, 0, -1.85), -90.0, Vector3(0.7, 0.78, 0.6))
+	_prop(self, "personal", Vector3(1.3, 0.05, -1.85), -90.0, Vector3.ZERO, LAYER_INT, 0.0, 0.75)
+	_ceiling_lamp(-1.3, WARM, 0.5, true)
+	_light(self, Vector3(0.85, 1.35, -0.55), WARM, 0.25, 1.8)        # under-cupboard glow
+	_light(self, Vector3(-0.8, 1.15, -1.95), WARM, 0.3, 2.0, true)    # bunk reading lamp
+	_light(self, Vector3(0.75, 1.5, -1.85), WARM, 0.3, 2.2)           # over the table
+	_emergency(self, _hull_pt(deg_to_rad(80.0), 0.05, 0.05), 180.0)
+	_sign(self, "LIVING", Vector3(0, 2.12, FRAMES[1] - 0.12), 180.0, 44)
+	_sign(self, "ENGINEERING  ·  WATERTIGHT DOOR — KEEP CLEAR", Vector3(0, 2.22, BULKHEAD_Z + 0.16), 0.0, 34)
+	_interact(Vector3(0.95, 1.08, -0.39), "Espresso machine", "coffee", 0.2)
+	_sound("interior/vent_loop", Vector3(0.4, 2.1, -1.3), -18.0, 1.6, 7.0)
+	_sound("interior/hum_loop", Vector3(1.0, 0.5, -0.6), -22.0, 1.0, 3.0)
 
 
 func _engineering() -> void:
-	var t := _aft
-	var z0 := QUARTERS_LEN
-	_prop(t, "switchboard", Vector3(1.85, 0, z0 + 1.2), -90.0, Vector3(1.8, 2.0, 0.55))
-	_prop(t, "workbench", Vector3(-1.72, 0, z0 + 1.2), 90.0, Vector3(2.0, 0.95, 0.78))
-	_prop(t, "toolwall", Vector3(-2.12, 0.0, z0 + 1.25), 90.0)
-	_prop(t, "chair", Vector3(-0.95, 0, z0 + 1.6), -80.0)
-	_prop(t, "pump_skid", Vector3(-1.55, 0, z0 + 3.4), 90.0, Vector3(1.3, 1.0, 0.65))
-	_prop(t, "scrubber", Vector3(1.75, 0, z0 + 2.9), -90.0, Vector3(0.9, 1.5, 0.55))
-	_prop(t, "battery_rack", Vector3(1.8, 0, z0 + 4.15), -90.0, Vector3(1.2, 1.9, 0.5))
-	_bulkhead(t, AFT_LEN, TUBE_R, TUBE_AXIS, false)
-	_prop(t, "penetrators", Vector3(0.0, 2.1, AFT_LEN - 0.12), 180.0)
-	# pipe runs along the port wall
-	var k := MeshKit.new()
-	for i in 3:
-		var y := 2.25 + i * 0.13
-		var c: Color = [RigProps.GREEN, Color(0.25, 0.4, 0.6), RigProps.RED][i]
-		k.tube(PackedVector3Array([Vector3(-1.9 + i * 0.05, y, z0 + 0.2), Vector3(-1.9 + i * 0.05, y, AFT_LEN - 0.2)]), 0.035, "paint", c, 12)
-		var pz := z0 + 0.6
-		while pz < AFT_LEN - 0.3:
-			k.ring(Vector3(-1.9 + i * 0.05, y, pz - 0.02), Vector3(-1.9 + i * 0.05, y, pz + 0.02), 0.05, 0.015, "metal", RigProps.STEEL, 14)
-			pz += 1.4
-	_mesh(t, k.build(), Vector3.ZERO, LAYER_INT)
-	_ceiling_lamp(t, Vector3(0, 3.33, z0 + 1.3), 90.0, NEUTRAL, 1.0, true)
-	_ceiling_lamp(t, Vector3(0, 3.33, z0 + 3.6), 90.0, NEUTRAL, 0.9)
+	_prop(self, "switch_c", Vector3(1.29, 0, -3.85), -90.0, Vector3(1.2, 1.6, 0.4))
+	_prop(self, "work_c", Vector3(-1.29, 0, -3.7), 90.0, Vector3(1.4, 0.9, 0.6))
+	_prop(self, "scrubber", Vector3(-0.92, 0, -4.88), 90.0, Vector3.ZERO, LAYER_INT, 0.0, 0.9)
+	_collide_box(Vector3(-0.95, 0.7, -4.88), Vector3(0.5, 1.4, 0.8))
+	_prop(self, "escape_ladder", Vector3(0.0, 0, -4.95), 0.0)
+	_prop(self, "penetrators", Vector3(-0.35, 1.55, AFT_Z + 0.13), 0.0, Vector3.ZERO, LAYER_INT, 0.0, 0.75)
+	_ceiling_lamp(-3.7, NEUTRAL, 0.75, true)
 	var spot := SpotLight3D.new()
-	spot.position = Vector3(-1.45, 2.05, z0 + 1.3)
+	spot.position = Vector3(-0.75, 1.95, -3.7)
 	spot.rotation = Vector3(-PI * 0.5 + 0.25, 0, 0)
 	spot.light_color = Color(1.0, 0.95, 0.88)
-	spot.light_energy = 1.6
-	spot.spot_range = 3.0
+	spot.light_energy = 1.3
+	spot.spot_range = 2.6
 	spot.spot_angle = 45.0
 	spot.shadow_enabled = true
 	spot.light_cull_mask = LAYER_INT
 	spot.light_volumetric_fog_energy = 0.0
 	spot.name = "WorkLamp"
-	t.add_child(spot)
+	add_child(spot)
 	interior_lights.append(spot)
-	_emergency(t, Vector3(0, 3.1, z0 + 0.3), 180.0)
-	_emergency(t, Vector3(0, 3.1, AFT_LEN - 0.3), 0.0)
-	var g := t.transform
-	_interact(g * Vector3(1.55, 1.1, z0 + 1.2), "Inspect switchboard DB-1..3", "inspect_switchboard", 0.45)
-	_interact(g * Vector3(-1.4, 1.05, z0 + 1.2), "Work lamp", "work_lamp", 0.3)
-	_interact(g * Vector3(-1.35, 0.7, z0 + 3.4), "Inspect SW cooling pump P-2", "inspect_pump", 0.4)
-	_interact(g * Vector3(1.5, 0.8, z0 + 2.9), "Inspect CO2 scrubber", "inspect_scrubber", 0.4)
-	_sound("interior/machinery_loop", g * Vector3(-1.5, 0.6, z0 + 3.4), -3.0, 3.0, 14.0)
-	_sound("interior/pump_loop", g * Vector3(1.6, 0.8, z0 + 2.9), -8.0, 2.5, 10.0)
-	_sound("interior/vent_loop", g * Vector3(0.95, 2.9, z0 + 2.5), -13.0, 2.0, 10.0)
+	_light(self, PIT + Vector3(0, 0.25, 0), Color(0.6, 0.9, 0.7), 0.22, 1.5)
+	_light(self, Vector3(0.0, 1.7, -4.8), NEUTRAL, 0.3, 2.5)
+	_emergency(self, _hull_pt(deg_to_rad(80.0), -3.0, 0.05), 0.0)
+	_interact(Vector3(0.95, 1.1, -3.85), "Inspect switchboard DB-1 / DB-2", "inspect_switchboard", 0.35)
+	_interact(Vector3(-0.85, 1.05, -3.7), "Work lamp", "work_lamp", 0.25)
+	_interact(PIT + Vector3(0, 0.3, 0), "Inspect battery bank (deck hatch open)", "inspect_pump", 0.35)
+	_interact(Vector3(-0.72, 0.9, -4.88), "Inspect CO2 scrubber", "inspect_scrubber", 0.3)
+	_sound("interior/machinery_loop", PIT + Vector3(0, -0.2, 0), -4.0, 2.5, 12.0)
+	_sound("interior/pump_loop", Vector3(-0.8, 0.8, -4.88), -9.0, 2.0, 9.0)
+	_sound("interior/vent_loop", Vector3(0.4, 2.1, -4.0), -14.0, 1.6, 8.0)
 
 
-# --- starboard: ROV hangar -----------------------------------------------------------------
+# --- starboard trunk and the wet porch ------------------------------------------------------
 
-func _hangar() -> void:
-	var link := _tube("HangarLink", Vector3(2.1, 0, 0), PI * 0.5, BAY_C.x - 2.62 - 2.1, TUBE_R, TUBE_AXIS, true, false)
-	link.name = "HangarLink"
-	var doors := [[PI, 0.5, 1.95]]
-	var bay := _vmodule(BAY_C, BAY_R, 4.2, doors, 1.35)
-	bay.name = "Hangar"
-	_door_frame_v(BAY_C, BAY_R, PI)
-	for s in [-1.0, 1.0]:
-		_collide_box(BAY_C + Vector3(s * 2.4, -0.1, 0), Vector3(2.2, 0.2, 7.0))
-		_collide_box(BAY_C + Vector3(0, -0.1, s * 2.4), Vector3(7.0, 0.2, 2.2))
+func _trunk() -> void:
+	var x0 := 0.88
+	var x1 := 1.9
+	var zc := DOOR_Z
+	var xc := (x0 + x1) * 0.5
+	var c := Color(0.62, 0.64, 0.62)
 	var k := MeshKit.new()
-	# moon pool: coaming, hazard edge, railings with a gate gap
-	k.ring(Vector3(0, -1.6, 0), Vector3(0, 0.05, 0), 1.42, 0.07, "paint", Color(0.5, 0.52, 0.51), 48)
-	k.torus(Vector3(0, 0.06, 0), Vector3.UP, 1.42, 0.06, "paint", RigProps.YELLOW, 48, 8)
-	for h in [0.55, 1.05]:
-		var rail := PackedVector3Array()
-		for i in 41:
-			var a := lerpf(0.35, TAU - 0.35, i / 40.0)
-			rail.append(Vector3(cos(a), 0, sin(a)) * 1.75 + Vector3(0, h, 0))
-		k.tube(rail, 0.025, "paint", RigProps.YELLOW, 8)
-	for i in 10:
-		var a := lerpf(0.35, TAU - 0.35, i / 9.0)
-		k.cyl(Vector3(cos(a) * 1.75, 0.0, sin(a) * 1.75), Vector3(cos(a) * 1.75, 1.08, sin(a) * 1.75), 0.025, "paint", RigProps.YELLOW, 8)
-	# chain across the gate
-	k.cable(Vector3(cos(0.35) * 1.75, 0.95, sin(0.35) * 1.75), Vector3(cos(-0.35) * 1.75, 0.95, sin(-0.35) * 1.75), 0.15, 0.008, "metal", RigProps.STEEL)
-	# overhead LARS gantry beams
+	k.box(Vector3(xc, -0.03, zc), Vector3(x1 - x0, 0.06, 0.94), "metal", Color(0.42, 0.44, 0.42), 0.004)
+	k.box(Vector3(xc, -0.12, zc), Vector3(x1 - x0, 0.08, 1.14), "paint", c, 0.01)
 	for s in [-1.0, 1.0]:
-		k.box(Vector3(0, 3.95, s * 0.55), Vector3(6.6, 0.22, 0.14), "paint", RigProps.YELLOW, 0.012)
-	k.box(Vector3(0, 3.75, 0), Vector3(1.4, 0.06, 1.25), "paint", RigProps.YELLOW, 0.01)
+		k.box(Vector3(xc, 0.98, zc + s * 0.52), Vector3(x1 - x0, 2.08, 0.1), "paint", c, 0.02)
+	k.box(Vector3(xc, 2.02, zc), Vector3(x1 - x0, 0.1, 1.14), "paint", c, 0.02)
+	# coaming at the porch end: the door seat
+	var cx := 1.8
+	for s in [-1.0, 1.0]:
+		k.box(Vector3(cx, 0.95, zc + s * 0.43), Vector3(0.12, 1.9, 0.08), "paint", Color(0.5, 0.52, 0.51), 0.02)
+	k.box(Vector3(cx, 1.88, zc), Vector3(0.12, 0.12, 0.94), "paint", Color(0.5, 0.52, 0.51), 0.02)
+	k.box(Vector3(cx, 0.06, zc), Vector3(0.12, 0.12, 0.94), "paint", Color(0.5, 0.52, 0.51), 0.02)
+	k.box(Vector3(cx, 0.125, zc), Vector3(0.12, 0.01, 0.8), "label", RigProps.YELLOW, 0.0)
+	k.box(Vector3(cx - 0.065, 1.4, zc - 0.43), Vector3(0.01, 0.2, 0.07), "label", RigProps.YELLOW, 0.0)
+	_mesh(self, k.build(), Vector3.ZERO, LAYER_INT | LAYER_EXT)
+	for s in [-1.0, 1.0]:
+		_collide_box(Vector3(xc, 1.2, zc + s * 0.55), Vector3(x1 - x0 + 0.2, 2.4, 0.12))
+	_collide_box(Vector3(xc, -0.1, zc), Vector3(x1 - x0 + 0.2, 0.2, 1.0))
+	# the door: a thick steel leaf hinged at the porch end, dogs and handwheel
+	airlock_door = Node3D.new()
+	airlock_door.name = "PorchDoor"   # opens into the trunk (Main: _door_angle)
+	airlock_door.position = Vector3(cx - 0.1, 0.0, zc + 0.39)
+	add_child(airlock_door)
+	var dk := MeshKit.new()
+	var leaf := Color(0.56, 0.58, 0.56)
+	dk.box(Vector3(0.0, 0.95, -0.39), Vector3(0.07, 1.72, 0.76), "paint", leaf, 0.03)
+	dk.box(Vector3(-0.04, 0.95, -0.39), Vector3(0.02, 1.6, 0.66), "paint", leaf * Color(0.92, 0.92, 0.92), 0.01)
+	for y in [0.3, 1.6]:
+		dk.hinge(Vector3(0.0, y + 0.12, 0.0), Vector3(0.0, y - 0.12, 0.0), 0.02)
+	for side in [-1.0, 1.0]:
+		dk.torus(Vector3(side * 0.06, 1.05, -0.39), Vector3.RIGHT, 0.17, 0.014, "paint", RigProps.RED, 24, 8)
+		dk.cyl(Vector3(side * 0.04, 1.05, -0.39), Vector3(side * 0.07, 1.05, -0.39), 0.03, "metal", RigProps.STEEL, 12)
+		for i in 4:
+			var a := i * PI * 0.5 + PI * 0.25
+			dk.cyl(Vector3(side * 0.06, 1.05, -0.39), Vector3(side * 0.06, 1.05 + sin(a) * 0.17, -0.39 + cos(a) * 0.17), 0.007, "paint", RigProps.RED, 6)
+	for p in [Vector3(-0.05, 0.25, -0.72), Vector3(-0.05, 1.65, -0.72), Vector3(-0.05, 0.95, -0.75), Vector3(-0.05, 1.65, -0.06), Vector3(-0.05, 0.25, -0.06)]:
+		dk.box(p, Vector3(0.03, 0.08, 0.05), "metal", RigProps.STEEL, 0.006)
+	dk.sphere(Vector3(-0.04, 1.45, -0.39), 0.04, "glass", Color.WHITE, 12)
+	var door_d: Array = []
+	RigProps.placard(dk, door_d, Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-0.051, 0.62, -0.39)), Vector2(0.3, 0.06), "EQUALISE BEFORE OPENING", RigProps.YELLOW, RigProps.BLACK, 24)
+	var dm := _mesh(airlock_door, dk.build(), Vector3.ZERO, LAYER_INT)
+	dm.name = "Leaf"
+	for dec in door_d:
+		if dec[0] == "label":
+			var l := Label3D.new()
+			l.text = dec[1]
+			l.transform = dec[2]
+			l.font = RigProps.label_font()
+			l.font_size = dec[3]
+			l.pixel_size = 0.00045
+			l.modulate = dec[4]
+			l.outline_size = 0
+			l.shaded = true
+			l.double_sided = false
+			l.layers = LAYER_INT
+			airlock_door.add_child(l)
+	var db := StaticBody3D.new()
+	var dcs := CollisionShape3D.new()
+	var dbox := BoxShape3D.new()
+	dbox.size = Vector3(0.1, 1.8, 0.76)
+	dcs.shape = dbox
+	dcs.position = Vector3(0.0, 0.95, -0.39)
+	db.add_child(dcs)
+	airlock_door.add_child(db)
+	_interact(Vector3(1.6, 1.1, zc), "Wet porch door", "airlock_door", 0.45)
+	_sign(self, "WET PORCH  ·  ROV  ·  DIVER HATCH", Vector3(1.24, 2.1, zc), -90.0, 32)
+
+
+func _wet_porch() -> void:
+	var doors := [[PI, 0.47, 1.97]]
+	var bay := Node3D.new()
+	bay.name = "WetPorch"
+	bay.position = BAY_C
+	add_child(bay)
+	_mesh(bay, Shapes.vwall(BAY_R, BAY_H, doors, true, _hull_in, 72), Vector3.ZERO, LAYER_INT)
+	_mesh(bay, Shapes.vwall(BAY_R + 0.15, BAY_H + 0.1, doors, false, _hull_out, 72, -0.9), Vector3.ZERO, LAYER_EXT)
+	_mesh(bay, Shapes.disc(BAY_R, 0.0, true, _deck, 0.78), Vector3.ZERO, LAYER_INT)
+	_mesh(bay, Shapes.disc(BAY_R, BAY_H, false, _hull_in), Vector3.ZERO, LAYER_INT)
+	_mesh(bay, Shapes.dome(BAY_R + 0.15, false, _hull_out, 48, 12), Vector3(0, BAY_H + 0.1, 0), LAYER_EXT, Basis.IDENTITY.scaled(Vector3(1.0, 0.35, 1.0)))
+	_mesh(bay, Shapes.disc(BAY_R + 0.15, -0.9, false, _hull_out, 0.78), Vector3.ZERO, LAYER_EXT)
+	var k := MeshKit.new()
+	# moon pool: coaming, hazard edge, railing with a chained gate
+	k.ring(Vector3(0, -0.9, 0), Vector3(0, 0.04, 0), 0.84, 0.06, "paint", Color(0.5, 0.52, 0.51), 40)
+	k.torus(Vector3(0, 0.05, 0), Vector3.UP, 0.82, 0.045, "paint", RigProps.YELLOW, 40, 8)
+	var ga := 0.5
+	for h in [0.55, 1.0]:
+		var rail := PackedVector3Array()
+		for i in 25:
+			var a := lerpf(PI + ga, PI + TAU - ga, i / 24.0)
+			rail.append(Vector3(cos(a), 0, sin(a)) * 0.95 + Vector3(0, h, 0))
+		k.tube(rail, 0.022, "paint", RigProps.YELLOW, 8)
+	for i in 7:
+		var a := lerpf(PI + ga, PI + TAU - ga, i / 6.0)
+		k.cyl(Vector3(cos(a) * 0.95, 0.0, sin(a) * 0.95), Vector3(cos(a) * 0.95, 1.03, sin(a) * 0.95), 0.022, "paint", RigProps.YELLOW, 8)
+	k.cable(Vector3(cos(PI + ga) * 0.95, 0.9, sin(PI + ga) * 0.95), Vector3(cos(PI - ga) * 0.95, 0.9, sin(PI - ga) * 0.95), 0.12, 0.007, "metal", RigProps.STEEL)
+	# winch gantry under the ceiling
+	for s in [-1.0, 1.0]:
+		k.box(Vector3(0, BAY_H - 0.1, s * 0.35), Vector3(BAY_R * 2.0 - 0.1, 0.16, 0.1), "paint", RigProps.YELLOW, 0.012)
+	# ring frame at the top of the wall
+	var ring := PackedVector3Array()
+	for i in 48:
+		var a := TAU * i / 48.0
+		ring.append(Vector3(cos(a) * (BAY_R - 0.06), BAY_H - 0.06, sin(a) * (BAY_R - 0.06)))
+	k.tube(ring, 0.05, "paint", Color(0.5, 0.52, 0.51), 4, true)
 	_mesh(bay, k.build(), Vector3.ZERO, LAYER_INT)
-	for i in 16:
-		var a := TAU * (i + 0.5) / 16.0
-		if absf(angle_difference(a, 0.0)) < 0.4:
-			continue
-		_collide_box(BAY_C + Vector3(cos(a), 0, sin(a)) * 1.8 + Vector3(0, 0.6, 0), Vector3(0.2, 1.2, 0.75), Basis(Vector3.UP, -a))
-	_collide_box(BAY_C + Vector3(1.8, 0.6, 0), Vector3(0.2, 1.2, 1.3))
-	var water := Shapes.disc(1.35, -0.55, true, _shader_mat("res://src/world/shaders/water.gdshader"), 0.0, 48)
+	var water := Shapes.disc(0.78, -0.5, true, _shader_mat("res://src/world/shaders/water.gdshader"), 0.0, 40)
 	_mesh(bay, water, Vector3.ZERO, LAYER_INT | LAYER_EXT)
-	var under := _light(bay, Vector3(0, -1.1, 0), Color(0.3, 0.8, 0.9), 0.6, 3.0)
-	under.name = "PoolGlow"
-	_prop(bay, "winch", Vector3(0, 2.92, 0), 0.0)
+	_light(bay, Vector3(0, -0.9, 0), Color(0.3, 0.8, 0.9), 0.45, 2.2).name = "PoolGlow"
+	# winch on the gantry; the light work-class ROV TETHYS on its tether
+	var ws := 0.55
+	_prop(bay, "winch", Vector3(0, BAY_H - 0.68, 0), 0.0, Vector3.ZERO, LAYER_INT, 0.0, ws)
+	tether_top = Vector3(0.0, BAY_H - 0.68 + 0.22 * ws, 0.0)
+	var rs := 0.62
 	rov = Node3D.new()
 	rov.name = "ROV"
 	rov.position = Vector3(0, 0.12, 0)
 	bay.add_child(rov)
-	var rn := RigProps.spawn(rov, "rov", RigProps.xf(Vector3.ZERO, 0.0), LAYER_INT)
+	var rn := RigProps.spawn(rov, "rov", Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * rs), Vector3.ZERO), LAYER_INT)
 	rov_lamps.append(RigProps.mesh_of(rn))
+	rov_tether = Vector3(-0.3, 1.22, 0) * rs
 	for z in [-0.42, 0.42]:
 		var rl := SpotLight3D.new()
-		rl.position = Vector3(0.95, 0.52, z)
+		rl.position = Vector3(0.95, 0.52, z) * rs
 		rl.rotation = Vector3(0, -PI * 0.5, 0)
 		rl.light_color = Color(0.9, 0.95, 1.0)
-		rl.light_energy = 1.4
-		rl.spot_range = 5.0
+		rl.light_energy = 1.2
+		rl.spot_range = 3.5
 		rl.spot_angle = 32.0
 		rl.light_cull_mask = LAYER_INT
 		rl.light_volumetric_fog_energy = 0.0
@@ -667,8 +714,8 @@ func _hangar() -> void:
 		rov_lamps.append(rl)
 	tether = MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	cm.top_radius = 0.022
-	cm.bottom_radius = 0.022
+	cm.top_radius = 0.016
+	cm.bottom_radius = 0.016
 	cm.height = 1.0
 	cm.radial_segments = 8
 	cm.material = Mats.get_mat("rubber")
@@ -676,225 +723,171 @@ func _hangar() -> void:
 	tether.layers = LAYER_INT
 	tether.set_instance_shader_parameter("tint", RigProps.ORANGE)
 	bay.add_child(tether)
-	# maintenance side: HPU, spare thruster on a stand, tool wall, crates
-	_prop(bay, "hpu", Vector3(cos(0.9) * 2.6, 0, sin(0.9) * 2.6), rad_to_deg(-0.9 - PI * 0.5), Vector3(1.0, 1.0, 0.6))
-	_prop(bay, "thruster", Vector3(cos(-0.9) * 2.5, 0.55, sin(-0.9) * 2.5), rad_to_deg(0.9), Vector3(0.85, 0.9, 0.7))
-	var stand := MeshKit.new()
-	stand.box(Vector3(cos(-0.9) * 2.5, 0.06, sin(-0.9) * 2.5), Vector3(0.8, 0.12, 0.8), "paint", RigProps.YELLOW, 0.01)
-	for s in [-1.0, 1.0]:
-		stand.box(Vector3(cos(-0.9) * 2.5, 0.12, sin(-0.9) * 2.5) + Vector3(s * 0.3, 0.12, 0), Vector3(0.06, 0.24, 0.5), "paint", RigProps.YELLOW, 0.008)
-	_mesh(bay, stand.build(), Vector3.ZERO, LAYER_INT)
-	_prop(bay, "toolwall", Vector3(cos(2.2) * 3.32, 0.0, sin(2.2) * 3.32), rad_to_deg(-2.2 - PI * 0.5))
-	_prop(bay, "extinguisher", Vector3(cos(-2.3) * 3.3, 0.2, sin(-2.3) * 3.3), rad_to_deg(2.3 - PI * 0.5))
-	for a in [0.4, 1.9, 3.6, 5.2]:
-		var p := Vector3(cos(a), 0, sin(a)) * (BAY_R - 0.06) + Vector3(0, 2.7, 0)
-		var lm := _prop(bay, "bulkhead_light", p, rad_to_deg(-a - PI * 0.5))
+	# diver gear, the outer diver hatch (east wall), lights
+	var sa := -0.85
+	_prop(bay, "dive_suit", Vector3(cos(sa), 0, sin(sa)) * 1.38, rad_to_deg(-sa - PI * 0.5), Vector3.ZERO, LAYER_INT, 0.0, 0.9)
+	_collide_box(BAY_C + Vector3(cos(sa), 0, sin(sa)) * 1.4 + Vector3(0, 0.9, 0), Vector3(0.45, 1.8, 0.45))
+	var ha := 0.85
+	_prop(bay, "helmet", Vector3(cos(ha), 0, sin(ha)) * 1.48 + Vector3(0, 1.3, 0), rad_to_deg(-ha - PI * 0.5))
+	var sh := MeshKit.new()
+	sh.box(Vector3(cos(ha), 0, sin(ha)) * 1.5 + Vector3(0, 1.27, 0), Vector3(0.42, 0.03, 0.3), "metal", RigProps.STEEL, 0.004, Basis(Vector3.UP, -ha - PI * 0.5))
+	_mesh(bay, sh.build(), Vector3.ZERO, LAYER_INT)
+	var oh := _prop(bay, "pressure_hatch", Vector3(BAY_R - 0.07, 1.0, 0.0), -90.0, Vector3.ZERO, LAYER_INT, 0.0, 0.85)
+	oh.name = "DiverHatch"
+	_sign(bay, "DIVER HATCH  ·  SEALED BELOW 300 M", Vector3(BAY_R - 0.04, 1.75, 0.0), -90.0, 32, Color(0.55, 0.1, 0.05))
+	_prop(bay, "extinguisher", Vector3(cos(2.35), 0, sin(2.35)) * 1.6 + Vector3(0, 0.2, 0), rad_to_deg(-2.35 - PI * 0.5))
+	for a in [0.75, -0.6, 2.5]:
+		var p := Vector3(cos(a), 0, sin(a)) * (BAY_R - 0.06) + Vector3(0, 2.05, 0)
+		var lm := _prop(bay, "bulkhead_light", p, rad_to_deg(-a - PI * 0.5), Vector3.ZERO, LAYER_INT, 0.0, 0.8)
 		interior_lamps.append(RigProps.mesh_of(lm))
-		_light(bay, p * 0.88 + Vector3(0, -0.15, 0), NEUTRAL, 0.75, 5.0, a == 1.9)
-	var top := SpotLight3D.new()
-	bay.add_child(top)
-	top.look_at_from_position(Vector3(1.4, 3.7, 1.2), Vector3(0, 0.6, 0))
-	top.light_color = Color(1.0, 0.96, 0.9)
-	top.light_energy = 2.2
-	top.spot_range = 6.0
-	top.spot_angle = 28.0
-	top.shadow_enabled = true
-	top.light_cull_mask = LAYER_INT
-	top.light_volumetric_fog_energy = 0.0
-	interior_lights.append(top)
-	_emergency(bay, Vector3(cos(2.9) * 3.3, 3.2, sin(2.9) * 3.3), rad_to_deg(-2.9 - PI * 0.5))
-	_sign(bay, "ROV HANGAR  ·  MOON POOL", Vector3(-3.32, 2.35, 0.95), 90.0, 56)
-	_interact(BAY_C + Vector3(cos(0.9) * 2.3, 1.0, sin(0.9) * 2.3), "ROV winch: launch / recover", "winch", 0.45)
-	_interact(BAY_C + Vector3(0.9, 0.9, 0.0), "Inspect ROV TETHYS", "inspect_rov", 0.6)
-	_interact(BAY_C + Vector3(cos(-0.9) * 2.3, 0.9, sin(-0.9) * 2.3), "Inspect spare thruster", "inspect_thruster", 0.4)
-	_sound("interior/pump_loop", BAY_C + Vector3(cos(0.9) * 2.6, 0.7, sin(0.9) * 2.6), -12.0, 2.0, 9.0)
-	_sound("exterior/rov_loop", BAY_C + Vector3(0, 0.6, 0), -18.0, 1.5, 7.0)
-	_sound("interior/vent_loop", BAY_C + Vector3(0, 3.6, 0), -15.0, 2.5, 11.0)
+		_light(bay, p * 0.8 + Vector3(0, -0.15, 0), NEUTRAL, 0.55, 3.8, a == 0.75)
+	_emergency(bay, Vector3(cos(-2.4), 0, sin(-2.4)) * (BAY_R - 0.06) + Vector3(0, 2.1, 0), rad_to_deg(2.4 - PI * 0.5))
+	_sign(bay, "WET PORCH  ·  MOON POOL", Vector3(cos(-2.6), 0, sin(-2.6)) * (BAY_R - 0.04) + Vector3(0, 1.75, 0), rad_to_deg(2.6 - PI * 0.5), 40)
+	# collisions: floor around the pool, railing (gate chained), walls
+	for s in [-1.0, 1.0]:
+		_collide_box(BAY_C + Vector3(s * 1.3, -0.1, 0), Vector3(1.0, 0.2, 3.6))
+		_collide_box(BAY_C + Vector3(0, -0.1, s * 1.3), Vector3(3.6, 0.2, 1.0))
+	for i in 14:
+		var a := TAU * (i + 0.5) / 14.0
+		_collide_box(BAY_C + Vector3(cos(a), 0, sin(a)) * 0.95 + Vector3(0, 0.6, 0), Vector3(0.08, 1.2, 0.44), Basis(Vector3.UP, -a))
+	_wall_ring(BAY_C, BAY_R, BAY_H, [PI], 0.47)
+	volumes.append({"a": BAY_C, "b": BAY_C + Vector3(0, BAY_H, 0), "r": BAY_R + 0.1})
+	_interact(BAY_C + Vector3(cos(PI - 0.8), 0, sin(PI - 0.8)) * 1.25 + Vector3(0, 1.1, 0), "ROV winch: launch / recover", "winch", 0.35)
+	_interact(BAY_C + Vector3(-0.3, 0.6, 0.0), "Inspect ROV TETHYS", "inspect_rov", 0.5)
+	_interact(BAY_C + Vector3(BAY_R - 0.2, 1.0, 0.0), "Diver hatch: pressure test", "airlock_cycle", 0.4)
+	_sound("exterior/rov_loop", BAY_C + Vector3(0, 0.5, 0), -19.0, 1.2, 6.0)
+	_sound("interior/pump_loop", BAY_C + Vector3(0, -0.5, 0), -16.0, 1.5, 6.0)
+	_sound("interior/vent_loop", BAY_C + Vector3(0, 2.3, 0), -17.0, 1.5, 6.0)
 
 
-# --- port: diver lock ----------------------------------------------------------------------
-
-func _airlock() -> void:
-	var r := 1.45
-	var ah := 1.1
-	var len := 2.9
-	var t := _tube("DiverLock", Vector3(-2.87, 0, 0), -PI * 0.5, len, r, ah, true, false)
-	_bulkhead(t, len, r, ah, false)
-	airlock_door = Node3D.new()
-	airlock_door.name = "LockInnerDoor"
-	airlock_door.position = Vector3(-0.55, 1.0, 0.15)
-	t.add_child(airlock_door)
-	RigProps.spawn(airlock_door, "pressure_hatch", RigProps.xf(Vector3(0.55, 0.0, 0.0), 0.0), LAYER_INT)
-	airlock_door.rotation.y = deg_to_rad(-100.0)
-	var db := StaticBody3D.new()
-	var dcs := CollisionShape3D.new()
-	var dbox := BoxShape3D.new()
-	dbox.size = Vector3(1.1, 1.9, 0.12)
-	dcs.shape = dbox
-	dcs.position = Vector3(0.55, -0.05, 0.0)
-	db.add_child(dcs)
-	airlock_door.add_child(db)
-	_prop(t, "pressure_hatch", Vector3(0, 1.0, len - 0.16), 180.0)
-	_prop(t, "helmet", Vector3(0.75, 1.3, 1.2), -90.0)
-	var shelf := MeshKit.new()
-	shelf.box(Vector3(0.82, 1.27, 1.2), Vector3(0.22, 0.03, 0.5), "metal", RigProps.STEEL, 0.004)
-	shelf.box(Vector3(-0.9, 1.0, 2.2), Vector3(0.04, 0.5, 0.24), "paint", RigProps.DARK, 0.006)
-	for i in 3:
-		shelf.gauge(Vector3(-0.875, 1.1 - i * 0.15, 2.2), Vector3.RIGHT, 0.04, 0.2 + i * 0.25)
-	shelf.indicator(Vector3(-0.875, 1.25, 2.12), Vector3.RIGHT, 0.008, RigProps.LED_G)
-	shelf.indicator(Vector3(-0.875, 1.25, 2.28), Vector3.RIGHT, 0.008, RigProps.LED_R, "plastic")
-	shelf.box(Vector3(0, 2.38, 1.5), Vector3(0.04, 0.04, 2.4), "metal", RigProps.STEEL, 0.008)
-	_mesh(t, shelf.build(), Vector3.ZERO, LAYER_INT)
-	var lm := _prop(t, "bulkhead_light", Vector3(0, 2.42, 1.5), 0.0, Vector3.ZERO, LAYER_INT, -90.0)
-	interior_lamps.append(RigProps.mesh_of(lm))
-	_light(t, Vector3(0, 2.1, 1.5), NEUTRAL, 0.6, 4.0, true)
-	_emergency(t, Vector3(0.75, 2.1, 2.5), -90.0)
-	_sign(t, "DIVER LOCK 1  ·  OUTER HATCH SEALED AT DEPTH", Vector3(0, 2.0, len - 0.24), 180.0, 40, Color(0.55, 0.1, 0.05))
-	var g := t.transform
-	_interact(g * Vector3(0.0, 1.2, 0.15), "Diver lock inner hatch", "airlock_door", 0.55)
-	_interact(g * Vector3(-0.85, 1.1, 2.2), "Pressure test cycle", "airlock_cycle", 0.3)
-
-
-# --- exterior: the vehicle -------------------------------------------------------------------
+# --- exterior: the vehicle ----------------------------------------------------------------
 
 func _exterior() -> void:
 	var ext := Node3D.new()
 	ext.name = "Exterior"
 	add_child(ext)
+	# hemispherical aft end cap
+	_mesh(ext, Shapes.dome(R_OUT, false, _hull_out, 48, 16), Vector3(0, AXIS, AFT_Z), LAYER_EXT, Basis(Vector3.RIGHT, -PI * 0.5))
 	var k := MeshKit.new()
 	var foam := Color(0.93, 0.5, 0.12)
-	# syntactic foam buoyancy over both hulls, with padeyes
-	for seg in [[2.4, 10.1], [-10.9, -2.4]]:
-		var zc: float = (seg[0] + seg[1]) * 0.5
-		var L: float = seg[1] - seg[0]
-		k.box(Vector3(0, 3.98, zc), Vector3(3.3, 0.95, L), "paint", foam, 0.2)
-		k.box(Vector3(0, 3.52, zc), Vector3(3.0, 0.08, L - 0.2), "metal", Color(0.35, 0.35, 0.36), 0.01)
-		for z in [seg[0] + 0.8, seg[1] - 0.8]:
-			for s in [-1.0, 1.0]:
-				k.box(Vector3(s * 1.2, 4.5, z), Vector3(0.06, 0.12, 0.2), "metal", RigProps.STEEL, 0.01)
-				k.torus(Vector3(s * 1.2, 4.6, z), Vector3.RIGHT, 0.06, 0.018, "metal", RigProps.STEEL, 14, 6)
-		var bz: float = seg[0] + 0.6
-		while bz < seg[1] - 0.4:
-			k.box(Vector3(0, 3.98, bz), Vector3(3.32, 0.97, 0.04), "metal", Color(0.3, 0.3, 0.31), 0.01)
-			bz += 1.9
+	var frame := Color(0.3, 0.31, 0.32)
+	# syntactic foam on saddles over the hull, banded, with padeyes
+	var fz0 := -4.3
+	var fz1 := 4.6
+	k.box(Vector3(0, 2.8, (fz0 + fz1) * 0.5), Vector3(2.5, 0.68, fz1 - fz0), "paint", foam, 0.15)
+	k.box(Vector3(0, 2.44, (fz0 + fz1) * 0.5), Vector3(2.1, 0.06, fz1 - fz0 - 0.2), "metal", Color(0.35, 0.35, 0.36), 0.01)
+	var bz := fz0 + 0.5
+	while bz < fz1 - 0.3:
+		k.box(Vector3(0, 2.8, bz), Vector3(2.52, 0.7, 0.04), "metal", frame, 0.01)
+		for s in [-1.0, 1.0]:
+			k.box(Vector3(s * 0.85, 2.3, bz), Vector3(0.6, 0.26, 0.1), "paint", frame, 0.02, Basis(Vector3.BACK, s * 0.55))
+		bz += 1.6
+	for z in [fz0 + 0.3, fz1 - 0.3]:
+		for s in [-1.0, 1.0]:
+			k.box(Vector3(s * 0.9, 3.18, z), Vector3(0.06, 0.12, 0.18), "metal", RigProps.STEEL, 0.01)
+			k.torus(Vector3(s * 0.9, 3.27, z), Vector3.RIGHT, 0.055, 0.016, "metal", RigProps.STEEL, 14, 6)
 	# skid frame: longitudinals, cross members, saddles
 	for s in [-1.0, 1.0]:
-		k.box(Vector3(s * 2.3, -1.62, 0.0), Vector3(0.22, 0.26, 23.0), "paint", Color(0.3, 0.31, 0.32), 0.02)
-	var cz := -11.0
-	while cz <= 11.2:
-		k.box(Vector3(0, -1.62, cz), Vector3(4.6, 0.2, 0.18), "paint", Color(0.3, 0.31, 0.32), 0.02)
-		if absf(cz) > 2.5:
+		k.box(Vector3(s * 1.45, -0.98, -0.2), Vector3(0.18, 0.22, 13.2), "paint", frame, 0.02)
+	var cz := -6.6
+	while cz <= 6.3:
+		k.box(Vector3(0, -0.98, cz), Vector3(3.0, 0.16, 0.16), "paint", frame, 0.02)
+		if cz > AFT_Z - 0.3 and cz < BOW_Z:
 			for s in [-1.0, 1.0]:
-				k.box(Vector3(s * 1.2, -1.45, cz), Vector3(0.16, 0.25, 0.16), "paint", Color(0.3, 0.31, 0.32), 0.02, Basis(Vector3.BACK, s * 0.5))
-		cz += 2.2
-	# outriggers to the legs and thruster pods
-	for z in [-8.6, 8.6]:
+				k.box(Vector3(s * 0.72, -0.72, cz), Vector3(0.14, 0.42, 0.14), "paint", frame, 0.02, Basis(Vector3.BACK, s * 0.5))
+		cz += 1.45
+	# outriggers to the landing legs
+	for z in [-4.6, 4.6]:
 		for s in [-1.0, 1.0]:
-			k.box(Vector3(s * 3.0, -1.35, z), Vector3(1.6, 0.22, 0.24), "paint", Color(0.3, 0.31, 0.32), 0.02)
-			k.box(Vector3(s * 3.6, -0.5, z), Vector3(0.2, 1.5, 0.2), "paint", Color(0.3, 0.31, 0.32), 0.02)
+			k.box(Vector3(s * 2.1, -0.75, z), Vector3(1.3, 0.2, 0.22), "paint", frame, 0.02)
+			k.box(Vector3(s * 2.75, 0.0, z), Vector3(0.18, 1.3, 0.18), "paint", frame, 0.02)
+			k.box(Vector3(s * 2.1, -0.15, z), Vector3(1.4, 0.12, 0.12), "paint", frame, 0.02, Basis(Vector3.BACK, s * -0.55))
+	# cable harnesses: penetrators to bays, floods and thrusters
+	for p in [[Vector3(-1.3, -0.2, 2.6), Vector3(-2.35, -0.88, 3.0)], [Vector3(-1.3, -0.2, -2.6), Vector3(-2.35, -0.88, -2.9)], [Vector3(1.45, 0.2, 5.0), Vector3(1.85, -0.35, 5.85)], [Vector3(-1.45, 0.2, 5.0), Vector3(-1.85, -0.35, 5.85)], [Vector3(0.9, -0.1, -5.6), Vector3(1.45, -0.6, -6.6)], [Vector3(-0.9, -0.1, -5.6), Vector3(-1.45, -0.6, -6.6)]]:
+		k.cable(p[0], p[1], 0.25, 0.03, "rubber", RigProps.BLACK)
+		k.cable(p[0] + Vector3(0, 0.07, 0.04), p[1] + Vector3(0, 0.07, 0.04), 0.22, 0.022, "rubber", RigProps.ORANGE)
+	# diver hatch exterior: handrails and a grating step
+	var hx := BAY_C.x + BAY_R + 0.2
+	for s in [-1.0, 1.0]:
+		k.tube(MeshKit.bend([Vector3(hx - 0.1, -0.2, BAY_C.z + s * 0.7), Vector3(hx + 0.05, -0.2, BAY_C.z + s * 0.7), Vector3(hx + 0.05, 1.9, BAY_C.z + s * 0.7), Vector3(hx - 0.1, 1.9, BAY_C.z + s * 0.7)], 0.1), 0.025, "paint", RigProps.YELLOW, 8)
+	k.box(Vector3(hx + 0.25, -0.45, BAY_C.z), Vector3(0.65, 0.05, 1.3), "metal", RigProps.GREY, 0.01)
+	k.ring(Vector3(BAY_C.x + BAY_R + 0.12, 1.0, BAY_C.z), Vector3(BAY_C.x + BAY_R + 0.2, 1.0, BAY_C.z), 0.55, 0.1, "paint", Color(0.6, 0.62, 0.6), 32)
+	k.cyl(Vector3(BAY_C.x + BAY_R + 0.12, 1.0, BAY_C.z), Vector3(BAY_C.x + BAY_R + 0.17, 1.0, BAY_C.z), 0.46, "paint", Color(0.6, 0.62, 0.6), 32, 0.01)
+	# escape trunk through the foam over engineering
+	var ez := -4.95
+	k.cyl(Vector3(0, 2.3, ez), Vector3(0, 3.0, ez), 0.5, "paint", Color(0.78, 0.78, 0.75), 32, 0.04)
+	k.cyl(Vector3(0, 3.0, ez), Vector3(0, 3.12, ez), 0.6, "paint", foam, 32, 0.04)
+	k.torus(Vector3(0, 3.17, ez), Vector3(1, 0, 0), 0.2, 0.028, "paint", RigProps.RED, 20, 8)
+	k.screws(RigProps._circle(Vector3.ZERO, 0.54, 16).map(func(p): return Vector3(p.x, 3.12, ez + p.y)), Vector3.UP, 0.018, "metal", RigProps.STEEL, true)
 	_mesh(ext, k.build(), Vector3.ZERO, LAYER_EXT)
-	var name_l := Label3D.new()
 	for s in [-1.0, 1.0]:
-		var nl := Label3D.new()
-		nl.text = "MRV-1  HALDANE"
-		nl.font = RigProps.label_font()
-		nl.font_size = 220
-		nl.pixel_size = 0.0022
-		nl.modulate = Color(0.08, 0.08, 0.08)
-		nl.outline_size = 0
-		nl.shaded = true
-		nl.double_sided = false
-		nl.position = Vector3(s * 1.66, 4.0, 6.2)
-		nl.rotation.y = s * PI * 0.5
-		nl.layers = LAYER_EXT
-		ext.add_child(nl)
-	name_l.queue_free()
-	# landing legs (hip at y -1.25, pads on the sea floor)
-	for z in [-8.6, 8.6]:
+		_sign(ext, "MRV-1  HALDANE", Vector3(s * 1.26, 2.8, 0.6), s * 90.0, 220, Color(0.08, 0.08, 0.08), LAYER_EXT, 0.0018)
+	# landing legs (hip at y -0.65, pads on the sea floor), thrusters
+	for z in [-4.6, 4.6]:
 		for s in [-1.0, 1.0]:
-			_prop(ext, "landing_leg", Vector3(s * 3.6, -1.25, z), 0.0 if s > 0 else 180.0, Vector3.ZERO, LAYER_EXT)
-	# vertical thrusters on the outriggers, two aft propulsion thrusters
-	for z in [-8.6, 8.6]:
-		for s in [-1.0, 1.0]:
-			_prop(ext, "thruster", Vector3(s * 3.95, 0.55, z + (0.9 if z > 0 else -0.9)), 0.0, Vector3.ZERO, LAYER_EXT, -90.0)
+			_prop(ext, "landing_leg", Vector3(s * 2.75, -0.65, z), 0.0 if s > 0 else 180.0, Vector3.ZERO, LAYER_EXT)
+			_prop(ext, "thruster", Vector3(s * 3.1, 0.15, z + (0.62 if z > 0 else -0.62)), 0.0, Vector3.ZERO, LAYER_EXT, -90.0, 0.8)
 	for s in [-1.0, 1.0]:
-		_prop(ext, "thruster", Vector3(s * 1.5, 0.6, -11.9), 180.0, Vector3.ZERO, LAYER_EXT)
-	# sonar under the bow, comms mast on the aft buoyancy
-	_prop(ext, "sonar_head", Vector3(0, -1.45, 11.2), 0.0, Vector3.ZERO, LAYER_EXT)
-	_prop(ext, "comms_mast", Vector3(0.9, 4.45, -8.6), 0.0, Vector3.ZERO, LAYER_EXT)
-	# module bays: two fitted, two free
-	_prop(ext, "bay_plate", Vector3(-3.35, -1.62, 4.6), 90.0, Vector3.ZERO, LAYER_EXT)
-	_prop(ext, "module_sampler", Vector3(-3.35, -1.57, 4.6), 90.0, Vector3.ZERO, LAYER_EXT)
-	_prop(ext, "bay_plate", Vector3(3.35, -1.62, 6.0), -90.0, Vector3.ZERO, LAYER_EXT)
-	_prop(ext, "bay_plate", Vector3(-3.35, -1.62, -5.2), 90.0, Vector3.ZERO, LAYER_EXT)
-	_prop(ext, "module_battery", Vector3(-3.35, -1.57, -5.2), 90.0, Vector3.ZERO, LAYER_EXT)
-	_prop(ext, "bay_plate", Vector3(3.35, -1.62, -6.0), -90.0, Vector3.ZERO, LAYER_EXT)
-	for p in [Vector3(3.36, -1.25, 6.0), Vector3(3.36, -1.25, -6.0)]:
-		_sign(ext, "MODULE BAY %d  ·  FREE" % (2 if p.z > 0 else 4), p + Vector3(0.02, 0.5, 0), 90.0, 90, Color(0.9, 0.9, 0.85))
-	for l in ext.get_children():
-		if l is Label3D:
-			l.layers = LAYER_EXT
-	_prop(ext, "dock_frame", BAY_C + Vector3(0, -2.05, 0), 0.0, Vector3.ZERO, LAYER_EXT)
-	# escape trunk on the node roof
-	var tk := MeshKit.new()
-	tk.cyl(Vector3(0, 3.1, 0), Vector3(0, 3.75, 0), 0.62, "paint", Color(0.78, 0.78, 0.75), 32, 0.04)
-	tk.cyl(Vector3(0, 3.75, 0), Vector3(0, 3.92, 0), 0.75, "paint", foam, 32, 0.05)
-	tk.torus(Vector3(0, 3.98, 0), Vector3(1, 0, 0), 0.22, 0.03, "paint", RigProps.RED, 20, 8)
-	tk.screws(RigProps._circle(Vector3.ZERO, 0.68, 16).map(func(p): return Vector3(p.x, 3.92, p.y)), Vector3.UP, 0.02, "metal", RigProps.STEEL, true)
-	# external cable harnesses: hull penetrators to bays, lights and thrusters
-	for p in [[Vector3(-1.7, -0.9, 4.0), Vector3(-3.3, -1.45, 4.8)], [Vector3(-1.7, -0.9, -4.5), Vector3(-3.3, -1.45, -5.0)], [Vector3(1.8, -0.8, 8.4), Vector3(3.8, 0.3, 9.4)], [Vector3(-1.8, -0.8, 8.4), Vector3(-3.8, 0.3, 9.4)], [Vector3(1.0, 3.0, -11.55), Vector3(1.5, 1.0, -11.9)], [Vector3(-1.0, 3.0, -11.55), Vector3(-1.5, 1.0, -11.9)]]:
-		tk.cable(p[0], p[1], 0.5, 0.035, "rubber", RigProps.BLACK)
-		tk.cable(p[0] + Vector3(0, 0.08, 0.05), p[1] + Vector3(0, 0.08, 0.05), 0.45, 0.025, "rubber", RigProps.ORANGE)
-	# diver lock exterior: handrails, a grating step and a lamp
-	tk.tube(MeshKit.bend([Vector3(-5.9, -0.3, -1.0), Vector3(-6.05, -0.3, -1.0), Vector3(-6.05, 2.0, -1.0), Vector3(-5.9, 2.0, -1.0)], 0.1), 0.025, "paint", RigProps.YELLOW, 8)
-	tk.tube(MeshKit.bend([Vector3(-5.9, -0.3, 1.0), Vector3(-6.05, -0.3, 1.0), Vector3(-6.05, 2.0, 1.0), Vector3(-5.9, 2.0, 1.0)], 0.1), 0.025, "paint", RigProps.YELLOW, 8)
-	tk.box(Vector3(-6.4, -0.55, 0), Vector3(1.0, 0.05, 1.6), "metal", RigProps.GREY, 0.01)
-	_mesh(ext, tk.build(), Vector3.ZERO, LAYER_EXT)
-	# pan-tilt floodlight assemblies: [position, aim, shadow, range]
+		_prop(ext, "thruster", Vector3(s * 1.45, -0.55, -6.9), 180.0, Vector3.ZERO, LAYER_EXT, 0.0, 0.85)
+	_prop(ext, "sonar_head", Vector3(0, -0.85, BOW_Z + 0.45), 0.0, Vector3.ZERO, LAYER_EXT)
+	_prop(ext, "comms_mast", Vector3(0.7, 3.14, -3.6), 0.0, Vector3.ZERO, LAYER_EXT)
+	# standard module bays on the skid: three port, one starboard
+	_prop(ext, "bay_plate", Vector3(-2.35, -0.98, 2.8), 90.0, Vector3.ZERO, LAYER_EXT)
+	_prop(ext, "module_sampler", Vector3(-2.35, -0.93, 2.8), 90.0, Vector3.ZERO, LAYER_EXT)
+	_prop(ext, "bay_plate", Vector3(-2.35, -0.98, 0.0), 90.0, Vector3.ZERO, LAYER_EXT)
+	_prop(ext, "bay_plate", Vector3(-2.35, -0.98, -2.8), 90.0, Vector3.ZERO, LAYER_EXT)
+	_prop(ext, "module_battery", Vector3(-2.35, -0.93, -2.8), 90.0, Vector3.ZERO, LAYER_EXT, 0.0, 0.85)
+	_prop(ext, "bay_plate", Vector3(2.35, -0.98, -2.9), -90.0, Vector3.ZERO, LAYER_EXT)
+	_sign(ext, "MODULE BAY 2  ·  FREE", Vector3(-3.0, -0.55, 0.0), -90.0, 90, Color(0.9, 0.9, 0.85), LAYER_EXT, 0.0012)
+	_sign(ext, "MODULE BAY 4  ·  FREE", Vector3(3.0, -0.55, -2.9), 90.0, 90, Color(0.9, 0.9, 0.85), LAYER_EXT, 0.0012)
+	_prop(ext, "dock_frame", BAY_C + Vector3(0, -1.0, 0), 0.0, Vector3.ZERO, LAYER_EXT, 0.0, 0.6)
+	# pan-tilt floodlights: [position, aim, shadow, range]
 	var floods := [
-		[Vector3(-2.3, -0.9, 16.2), Vector3(-7.0, -2.8, 30.0), true, 34.0],
-		[Vector3(2.3, -0.9, 16.2), Vector3(7.0, -2.8, 30.0), true, 34.0],
-		[Vector3(0.0, 4.4, 11.0), Vector3(0.0, -3.0, 26.0), false, 34.0],
-		[Vector3(-3.95, 1.5, 9.5), Vector3(-14.0, -3.0, 18.0), true, 30.0],
-		[Vector3(3.95, 1.5, 9.5), Vector3(14.0, -3.0, 18.0), false, 30.0],
-		[Vector3(-3.95, 1.5, -9.5), Vector3(-14.0, -3.0, -18.0), false, 30.0],
-		[Vector3(3.95, 1.5, -9.5), Vector3(14.0, -3.0, -18.0), true, 30.0],
-		[BAY_C + Vector3(2.2, 4.5, 0.0), BAY_C + Vector3(12.0, -3.0, 0.0), false, 28.0],
-		[Vector3(0.0, 4.45, -10.6), Vector3(0.0, -3.0, -22.0), false, 28.0],
+		[Vector3(-1.85, -0.5, BOW_Z + 0.3), Vector3(-7.0, -2.2, 24.0), true, 32.0, 3.0],
+		[Vector3(1.85, -0.5, BOW_Z + 0.3), Vector3(7.0, -2.2, 24.0), true, 32.0, 3.0],
+		[Vector3(0.0, 3.3, 3.8), Vector3(0.0, -2.2, 26.0), false, 32.0, 1.5],
+		[Vector3(-2.75, 0.8, 4.6), Vector3(-12.0, -2.2, 12.0), true, 28.0],
+		[Vector3(2.75, 0.8, 4.6), Vector3(12.0, -2.2, 12.0), false, 28.0],
+		[Vector3(-2.75, 0.8, -4.6), Vector3(-12.0, -2.2, -12.0), false, 28.0],
+		[Vector3(2.75, 0.8, -4.6), Vector3(12.0, -2.2, -12.0), true, 28.0],
+		[BAY_C + Vector3(0.7, BAY_H + 0.72, 0.0), BAY_C + Vector3(10.0, -2.2, 0.0), false, 26.0],
+		[Vector3(-0.7, 3.3, -4.0), Vector3(0.0, -2.2, -16.0), false, 26.0],
 	]
 	for f in floods:
-		_flood(ext, f[0], f[1], f[2], f[3])
+		_flood(ext, f[0], f[1], f[2], f[3], f[4] if f.size() > 4 else 5.0)
 	# hull wash lights: show the vehicle's own form
-	for w in [[Vector3(-5.5, 2.5, 6.0), Vector3(-1.0, 2.0, 4.0)], [Vector3(5.5, 2.5, -6.0), Vector3(1.0, 2.0, -3.5)], [Vector3(10.0, 3.0, 3.5), BAY_C + Vector3(0, 1.5, 0)]]:
+	for w in [[Vector3(-5.0, 2.5, 4.0), Vector3(-0.5, 1.5, 2.0)], [Vector3(5.5, 2.5, -4.0), Vector3(0.5, 1.5, -2.0)], [Vector3(8.0, 2.5, 3.5), BAY_C + Vector3(0, 1.2, 0)]]:
 		var sl := SpotLight3D.new()
 		ext.add_child(sl)
 		sl.look_at_from_position(w[0], w[1], Vector3.UP)
 		sl.light_color = Color(0.8, 0.9, 1.0)
-		sl.light_energy = 3.5
-		sl.spot_range = 14.0
+		sl.light_energy = 3.0
+		sl.spot_range = 12.0
 		sl.spot_angle = 40.0
 		sl.light_volumetric_fog_energy = 0.6
 		sl.light_cull_mask = LAYER_EXT
 		flood_lights.append(sl)
-	# strobe on the comms mast and a battery beacon on the stern (always on)
-	for bp in [Vector3(0.9, 6.55, -8.6), Vector3(0.0, 4.6, -10.9)]:
+	# strobe on the comms mast and a battery beacon aft (always on)
+	for bp in [Vector3(0.7, 5.25, -3.6), Vector3(0.0, 3.25, -4.25)]:
 		var bl := OmniLight3D.new()
 		bl.position = bp
-		bl.light_color = Color(1.0, 0.95, 0.9) if bp.y > 6.0 else Color(1.0, 0.5, 0.2)
+		bl.light_color = Color(1.0, 0.95, 0.9) if bp.y > 5.0 else Color(1.0, 0.5, 0.2)
 		bl.light_energy = 0.7
 		bl.omni_range = 2.5
 		bl.light_volumetric_fog_energy = 2.0
 		bl.light_cull_mask = LAYER_EXT
 		ext.add_child(bl)
-	_sound("exterior/floodlight_loop", Vector3(0.0, 0.0, 16.2), -12.0, 2.0, 12.0, "Exterior")
+	_sound("exterior/floodlight_loop", Vector3(0.0, 0.2, BOW_Z + 0.4), -14.0, 2.0, 10.0, "Exterior")
 
 
-func _flood(parent: Node3D, pos: Vector3, target: Vector3, shadow: bool, rng: float) -> void:
+## A pan-tilt floodlight; `fog` = volumetric scattering (lower for the
+## floods beside the viewport, whose beams pass right in front of it).
+func _flood(parent: Node3D, pos: Vector3, target: Vector3, shadow: bool, rng: float, fog: float = 5.0) -> void:
 	var dir := (target - pos).normalized()
 	var n := RigProps.spawn(parent, "floodlight", Transform3D.IDENTITY, LAYER_EXT)
 	n.look_at_from_position(pos, pos - dir, Vector3.UP if absf(dir.y) < 0.95 else Vector3.FORWARD)
-	var mi := RigProps.mesh_of(n)
-	flood_lamps.append(mi)
+	n.scale = Vector3.ONE * 0.85
+	flood_lamps.append(RigProps.mesh_of(n))
 	var l := SpotLight3D.new()
 	parent.add_child(l)
 	l.look_at_from_position(pos + dir * 0.25, target, Vector3.UP if absf(dir.y) < 0.95 else Vector3.FORWARD)
@@ -906,7 +899,7 @@ func _flood(parent: Node3D, pos: Vector3, target: Vector3, shadow: bool, rng: fl
 	l.spot_attenuation = 1.2
 	l.shadow_enabled = shadow
 	l.shadow_bias = 0.08
-	l.light_volumetric_fog_energy = 5.0
+	l.light_volumetric_fog_energy = fog
 	l.light_specular = 0.4
 	l.light_cull_mask = LAYER_EXT
 	flood_lights.append(l)

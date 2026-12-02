@@ -21,6 +21,9 @@ uniform float split_y = -100.0;
 uniform vec2 clip_c = vec2(0.0);
 uniform float clip_r = 0.0;
 uniform float clip_y = 0.0;
+// clip box: an opening cut through skins where a passage joins two hulls
+uniform vec3 box_min = vec3(0.0);
+uniform vec3 box_max = vec3(0.0);
 
 varying vec3 v_world;
 varying vec3 v_wn;
@@ -58,6 +61,9 @@ void vertex() {
 
 void fragment() {
 	if (clip_r > 0.0 && length(v_world.xz - clip_c) < clip_r && v_world.y < clip_y) {
+		discard;
+	}
+	if (all(greaterThan(v_world, box_min)) && all(lessThan(v_world, box_max)) && box_max.x > box_min.x) {
 		discard;
 	}
 	vec2 uv = UV / panel;

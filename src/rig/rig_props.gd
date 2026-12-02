@@ -128,6 +128,19 @@ static func xf(pos: Vector3, yaw_deg: float = 0.0, pitch_deg: float = 0.0) -> Tr
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)) * Basis(Vector3.RIGHT, deg_to_rad(pitch_deg)), pos)
 
 
+## Build another kind as a sub-assembly at t: geometry through the kit's
+## transform stack, decorations (labels, screens) moved by t as well.
+static func _sub(k: MeshKit, d: Array, t: Transform3D, fn: String) -> void:
+	var d2: Array = []
+	k.push(t)
+	(RigProps as Script).call(fn, k, d2)
+	k.pop()
+	for dec in d2:
+		var e: Array = dec.duplicate()
+		e[1 if e[0] == "screen" else 2] = t * (e[1] if e[0] == "screen" else e[2])
+		d.append(e)
+
+
 ## Flat panel monitor on a VESA arm; screen centre at `c` facing +Z.
 static func _monitor(k: MeshKit, d: Array, c: Vector3, w: float, h: float, mode: String, tilt := 0.0, arm := true) -> void:
 	var b := Basis(Vector3.RIGHT, deg_to_rad(-tilt))
@@ -1320,3 +1333,357 @@ static func _door_frame(k: MeshKit, d: Array) -> void:
 			k.screws(pts, Vector3(0, 0, signf(z)), 0.012, "metal", STEEL, true)
 		for y in [0.5, 1.5]:
 			k.box(Vector3(s * 0.53, y, 0.17), Vector3(0.06, 0.1, 0.05), "metal", STEEL, 0.008)
+
+
+# === VP003: compact fittings built into a 3.0 m pressure hull =============================
+# Local frame for wall fittings: the hull wall is at -Z (behind), the aisle at
+# +Z. Hull inner radius 1.5 m, axis 0.85 m above the deck; a fitting whose
+# back sits at z = 0 is mounted where the wall is ~0.25 m behind it at desk
+# height and curves in towards the top (the riser and monitors lean with it).
+
+const HULL_LEAN := 0.32   ## radians the upper fittings lean in with the hull
+
+
+## Slim console set into the hull side: kick plinth, 0.42 m cabinet,
+## 0.5 m desk with padded edge, a leaning instrument panel that follows the
+## hull, two monitors on the curve. w = width along the hull.
+static func _compact_console(k: MeshKit, d: Array, w: float, modes: Array, title: String) -> void:
+	k.box(Vector3(0, 0.04, 0.2), Vector3(w - 0.04, 0.08, 0.36), "rubber", BLACK, 0.004)
+	_cabinet(k, Vector3(0, 0.38, 0.2), Vector3(w, 0.6, 0.4), LIGHT_GREY, 2)
+	k.box(Vector3(0, 0.705, 0.27), Vector3(w + 0.02, 0.03, 0.54), "plastic", LAMINATE, 0.006)
+	k.box(Vector3(0, 0.71, 0.53), Vector3(w, 0.04, 0.05), "leather", Color(0.09, 0.09, 0.1), 0.018)
+	var lb := Basis(Vector3.RIGHT, -HULL_LEAN)
+	# leaning riser with the panel and the displays
+	var rc := Vector3(0, 1.18, 0.12)
+	k.box(rc, Vector3(w, 0.9, 0.05), "paint", LIGHT_GREY, 0.01, lb)
+	var pc := rc + lb * Vector3(0, -0.24, 0.03)
+	k.box(pc, Vector3(w - 0.06, 0.3, 0.012), "paint", PANEL, 0.006, lb)
+	k.corner_screws(pc + lb * Vector3(0, 0, 0.007), Vector2(w * 0.5 - 0.03, 0.15), lb * Vector3.BACK, 0.014, 0.0032)
+	var n := lb * Vector3.BACK
+	var cols := [LED_G, LED_G, LED_A, LED_G, LED_B]
+	var cnt := int((w - 0.2) / 0.08)
+	for i in cnt:
+		var u := -w * 0.5 + 0.14 + i * 0.08
+		k.toggle(pc + lb * Vector3(u, 0.06, 0.008), n, i % 3 != 1)
+		k.indicator(pc + lb * Vector3(u, 0.11, 0.008), n, 0.004, cols[i % cols.size()])
+	for i in 3:
+		k.knob(pc + lb * Vector3(-w * 0.3 + i * w * 0.3, -0.08, 0.008), n, 0.014)
+	var strip := pc + lb * Vector3(0, -0.005, 0.0075)
+	k.box(strip, Vector3(w - 0.2, 0.018, 0.001), "label", Color(0.86, 0.86, 0.82), 0.0, lb)
+	text(d, Transform3D(lb, strip + n * 0.0008), title, 26, BLACK)
+	var mw := minf(0.42, (w - 0.12) / modes.size() - 0.04)
+	for i in modes.size():
+		var x := -w * 0.5 + (i + 0.5) * w / modes.size()
+		_monitor(k, d, rc + lb * Vector3(x, 0.17, 0.05), mw, mw * 0.62, modes[i], 0.0, false)
+	# cable loom dropping behind the cabinet
+	k.cable(rc + lb * Vector3(-w * 0.45, 0.4, -0.02), Vector3(-w * 0.45, 0.1, 0.02), 0.05, 0.012, "rubber", BLACK)
+
+
+static func _console_rov_c(k: MeshKit, d: Array) -> void:
+	_compact_console(k, d, 1.5, ["rov_cam", "rov", "sonar"], "ROV-1 PILOT  ·  THRUSTERS  LIGHTS  CAMERAS  MANIPULATOR")
+	for s in [-1.0, 1.0]:
+		var base := Vector3(s * 0.48, 0.72, 0.4)
+		k.box(base + Vector3(0, 0.025, 0), Vector3(0.15, 0.05, 0.13), "paint", PANEL, 0.012)
+		k.lathe(Transform3D(Basis(Vector3.RIGHT, -0.12), base + Vector3(0, 0.05, 0)), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.013, 0.0), Vector2(0.017, 0.03), Vector2(0.019, 0.09), Vector2(0.017, 0.12), Vector2(0.0, 0.13)]), "rubber", Color(0.06, 0.06, 0.065), 16)
+		k.button(base + Vector3(0, 0.18, -0.02), Vector3(0, 0.6, 0.8).normalized(), 0.012, RED, false)
+	var es := Vector3(0.0, 0.74, 0.42)
+	k.cyl(es, es + Vector3(0, 0.01, 0), 0.03, "plastic", YELLOW, 20)
+	k.lathe(Transform3D(Basis.IDENTITY, es + Vector3(0, 0.01, 0)), PackedVector2Array([Vector2(0.012, 0), Vector2(0.012, 0.018), Vector2(0.024, 0.022), Vector2(0.022, 0.034), Vector2(0.0, 0.038)]), "plastic", RED, 18)
+
+
+static func _console_sys_c(k: MeshKit, d: Array) -> void:
+	_compact_console(k, d, 1.6, ["comms", "diag", "nav"], "COMMS  ·  RIG SYSTEMS  ·  NAV / DEPTH  ·  FLOODS  ·  MAIN BREAKER")
+	k.box(Vector3(0.55, 0.735, 0.35), Vector3(0.1, 0.02, 0.08), "plastic", BLACK, 0.008)
+	k.tube(MeshKit.bend([Vector3(0.55, 0.745, 0.34), Vector3(0.55, 0.83, 0.32), Vector3(0.5, 0.9, 0.4)], 0.04), 0.004, "rubber", BLACK, 6)
+	k.lathe(MeshKit._frame(Vector3(0.5, 0.9, 0.4), Vector3(0.495, 0.91, 0.44)), PackedVector2Array([Vector2(0.008, 0), Vector2(0.014, 0.02), Vector2(0.014, 0.045), Vector2(0, 0.05)]), "metal", Color(0.25, 0.25, 0.27), 12)
+	# breaker with a guarded lever and the depth repeater
+	k.box(Vector3(-0.62, 0.79, 0.3), Vector3(0.12, 0.14, 0.08), "paint", YELLOW, 0.01)
+	k.box(Vector3(-0.62, 0.86, 0.35), Vector3(0.03, 0.1, 0.03), "plastic", RED, 0.008, Basis(Vector3.RIGHT, -0.5))
+	placard(k, d, Transform3D(Basis.IDENTITY, Vector3(-0.62, 0.79, 0.341)), Vector2(0.1, 0.04), "MAIN\nBREAKER", BLACK, YELLOW, 18)
+	k.box(Vector3(0.1, 0.78, 0.36), Vector3(0.2, 0.1, 0.03), "plastic", BLACK, 0.006, Basis(Vector3.RIGHT, -0.4))
+	screen(d, Transform3D(Basis(Vector3.RIGHT, -0.4), Vector3(0.1, 0.78, 0.36) + Basis(Vector3.RIGHT, -0.4) * Vector3(0, 0, 0.0155)), Vector2(0.18, 0.08), "depth")
+
+
+## The observer's couch in the bow sphere: a low recliner on a pedestal with
+## a forward footrest and a small armrest panel (floods, intercom).
+static func _obs_couch(k: MeshKit, d: Array) -> void:
+	k.cyl(Vector3(0, 0, 0), Vector3(0, 0.04, 0), 0.26, "metal", DARK, 24, 0.006)
+	k.lathe(Transform3D(Basis.IDENTITY, Vector3(0, 0.04, 0)), PackedVector2Array([Vector2(0.07, 0), Vector2(0.05, 0.05), Vector2(0.05, 0.26), Vector2(0.0, 0.27)]), "chrome", ALU, 20)
+	k.box(Vector3(0, 0.31, 0.02), Vector3(0.5, 0.05, 0.52), "metal", DARK, 0.012)
+	var lc := Color(0.3, 0.18, 0.11)
+	k.box(Vector3(0, 0.39, 0.04), Vector3(0.52, 0.13, 0.54), "leather", lc, 0.055)
+	k.box(Vector3(0, 0.4, 0.4), Vector3(0.48, 0.1, 0.24), "leather", lc, 0.045, Basis(Vector3.RIGHT, 0.3))
+	var bb := Basis(Vector3.RIGHT, -0.45)
+	k.box(Vector3(0, 0.74, -0.24), Vector3(0.52, 0.6, 0.15), "leather", lc, 0.065, bb)
+	k.box(Vector3(0, 1.08, -0.42), Vector3(0.36, 0.16, 0.14), "leather", lc, 0.06, bb)
+	for i in 3:
+		k.box(Vector3(0, 0.6 + i * 0.15, -0.15 - i * 0.08), Vector3(0.44, 0.007, 0.02), "leather", lc * Color(0.8, 0.8, 0.8), 0.003, bb)
+	for s in [-1.0, 1.0]:
+		k.box(Vector3(s * 0.3, 0.48, 0.0), Vector3(0.06, 0.22, 0.46), "leather", lc, 0.025)
+		k.box(Vector3(s * 0.3, 0.6, 0.02), Vector3(0.09, 0.03, 0.5), "rubber", BLACK, 0.012)
+	# armrest panel: two switches and an intercom button
+	k.box(Vector3(0.3, 0.62, 0.18), Vector3(0.08, 0.012, 0.12), "plastic", PANEL, 0.004)
+	k.toggle(Vector3(0.3, 0.627, 0.15), Vector3.UP, true)
+	k.toggle(Vector3(0.3, 0.627, 0.19), Vector3.UP, false)
+	k.button(Vector3(0.3, 0.626, 0.225), Vector3.UP, 0.012, LED_G, true)
+	k.box(Vector3(-0.3, 0.64, 0.05), Vector3(0.1, 0.04, 0.3), "fabric", Color(0.55, 0.15, 0.12), 0.015)
+
+
+## Bunk recessed into the hull side: storage drawers, mattress, rumpled
+## duvet, pillow, a cubby shelf in the frame, reading light, curtain rail.
+static func _bunk_recess(k: MeshKit, d: Array) -> void:
+	var L := 1.95
+	var W := 0.75
+	k.box(Vector3(0, 0.25, W * 0.5), Vector3(L, 0.5, W), "paint", Color(0.42, 0.44, 0.43), 0.008)
+	for i in 3:
+		var x := -L * 0.5 + 0.33 + i * 0.645
+		k.box(Vector3(x, 0.25, W + 0.008), Vector3(0.61, 0.4, 0.016), "wood", OAK, 0.005)
+		k.box(Vector3(x, 0.37, W + 0.022), Vector3(0.16, 0.022, 0.014), "metal", STEEL, 0.005)
+	k.box(Vector3(0, 0.58, W * 0.5), Vector3(L - 0.04, 0.16, W - 0.04), "fabric", Color(0.86, 0.86, 0.83), 0.06)
+	k.box(Vector3(0.2, 0.68, W * 0.5 + 0.02), Vector3(L - 0.5, 0.06, W - 0.02), "fabric", Color(0.3, 0.38, 0.5), 0.03, Basis(Vector3.FORWARD, 0.015))
+	k.box(Vector3(-0.38, 0.71, W * 0.5 + 0.03), Vector3(0.28, 0.05, W - 0.04), "fabric", Color(0.88, 0.88, 0.85), 0.025, Basis(Vector3.FORWARD, -0.12))
+	k.box(Vector3(-0.76, 0.71, W * 0.5), Vector3(0.32, 0.1, 0.5), "fabric", Color(0.92, 0.92, 0.9), 0.045, Basis(Vector3.FORWARD, 0.2))
+	k.box(Vector3(0, 0.79, W - 0.015), Vector3(L - 0.6, 0.06, 0.025), "wood", OAK, 0.01)
+	for s in [-1.0, 1.0]:
+		k.box(Vector3(s * (L * 0.5 - 0.012), 0.95, W * 0.4), Vector3(0.025, 0.9, W * 0.8), "paint", Color(0.42, 0.44, 0.43), 0.006)
+	# cubby shelf and reading light in the curved frame above
+	k.box(Vector3(-0.2, 1.42, 0.2), Vector3(0.9, 0.02, 0.24), "wood", OAK, 0.004)
+	var x := -0.6
+	for i in 7:
+		var bw := 0.025 + 0.015 * fmod(i * 0.53, 1.0)
+		var bh := 0.16 + 0.05 * fmod(i * 0.71, 1.0)
+		k.box(Vector3(x + bw * 0.5, 1.43 + bh * 0.5, 0.18), Vector3(bw, bh, 0.14), "paper", [Color(0.5, 0.12, 0.1), Color(0.15, 0.25, 0.4), Color(0.2, 0.35, 0.2), Color(0.8, 0.75, 0.6), Color(0.1, 0.1, 0.12)][i % 5], 0.002)
+		x += bw + 0.003
+	k.torus(Vector3(0.05, 1.5, 0.2), Vector3(0, 0, 1), 0.065, 0.008, "plastic", BLACK, 16, 6)
+	k.box(Vector3(-0.85, 1.3, 0.12), Vector3(0.06, 0.08, 0.03), "metal", DARK, 0.006)
+	k.tube(MeshKit.bend([Vector3(-0.85, 1.3, 0.14), Vector3(-0.85, 1.32, 0.35), Vector3(-0.8, 1.22, 0.45)], 0.06), 0.006, "metal", DARK, 6)
+	k.lathe(MeshKit._frame(Vector3(-0.8, 1.22, 0.45), Vector3(-0.79, 1.16, 0.48)), PackedVector2Array([Vector2(0.01, 0), Vector2(0.03, 0.05), Vector2(0.035, 0.06)]), "metal", DARK, 14)
+	k.cyl(Vector3(-0.794, 1.175, 0.473), Vector3(-0.793, 1.168, 0.477), 0.022, "glow", LED_W, 12)
+	k.cyl(Vector3(-L * 0.5, 1.95, W + 0.02), Vector3(L * 0.5, 1.95, W + 0.02), 0.008, "chrome", STEEL, 10)
+	for i in 9:
+		var cx := L * 0.5 - 0.05 - i * 0.04
+		k.box(Vector3(cx, 1.4, W + 0.02), Vector3(0.048, 1.1, 0.004), "fabric", Color(0.36, 0.25, 0.2), 0.0015, Basis(Vector3.UP, 0.55 if i % 2 == 0 else -0.55))
+	placard(k, d, Transform3D(Basis.IDENTITY, Vector3(0.6, 1.25, 0.05)), Vector2(0.12, 0.05), "BUNK 1\nSTOW BEFORE TRANSIT", YELLOW, BLACK, 18)
+
+
+## Compact galley unit: cabinet, stainless top with a small sink, espresso
+## machine, grinder, kettle, mugs on hooks, a wall cupboard following the
+## hull; a fold-down table on a wall bracket and a flip-up jump seat.
+static func _galley_c(k: MeshKit, d: Array) -> void:
+	var w := 1.0
+	_cabinet(k, Vector3(0, 0.44, 0.26), Vector3(w, 0.76, 0.48), Color(0.86, 0.84, 0.78), 2, false)
+	k.box(Vector3(0, 0.84, 0.28), Vector3(w + 0.02, 0.035, 0.54), "metal", STEEL, 0.006)
+	k.box(Vector3(-0.27, 0.845, 0.3), Vector3(0.32, 0.005, 0.28), "chrome", Color(0.55, 0.56, 0.57), 0.015)
+	k.lathe(Transform3D(Basis.IDENTITY, Vector3(-0.27, 0.86, 0.1)), PackedVector2Array([Vector2(0.02, 0), Vector2(0.018, 0.07), Vector2(0.012, 0.09)]), "chrome", STEEL, 12)
+	k.tube(MeshKit.bend([Vector3(-0.27, 0.95, 0.1), Vector3(-0.27, 1.06, 0.12), Vector3(-0.27, 1.04, 0.24)], 0.05), 0.009, "chrome", STEEL, 8)
+	var e := Vector3(0.16, 0.86, 0.22)
+	k.box(e + Vector3(0, 0.17, 0), Vector3(0.26, 0.34, 0.3), "metal", Color(0.72, 0.73, 0.74), 0.018)
+	k.box(e + Vector3(0, 0.28, 0.152), Vector3(0.22, 0.1, 0.004), "plastic", BLACK, 0.003)
+	k.gauge(e + Vector3(-0.05, 0.28, 0.153), Vector3.BACK, 0.022, 0.55)
+	k.button(e + Vector3(0.04, 0.28, 0.153), Vector3.BACK, 0.012, LED_A, true)
+	k.box(e + Vector3(0, 0.025, 0.1), Vector3(0.22, 0.012, 0.09), "metal", DARK, 0.003)
+	k.cyl(e + Vector3(0, 0.18, 0.15), e + Vector3(0, 0.15, 0.17), 0.026, "chrome", STEEL, 14)
+	k.cyl(e + Vector3(0, 0.16, 0.17), e + Vector3(0, 0.155, 0.27), 0.01, "plastic", BLACK, 10, 0.003)
+	_mug(k, e + Vector3(0, 0.035, 0.1), Color(0.85, 0.85, 0.82))
+	var g := Vector3(0.4, 0.86, 0.2)
+	k.box(g + Vector3(0, 0.11, 0), Vector3(0.1, 0.22, 0.15), "plastic", BLACK, 0.018)
+	k.lathe(Transform3D(Basis.IDENTITY, g + Vector3(0, 0.22, 0)), PackedVector2Array([Vector2(0.025, 0), Vector2(0.06, 0.1), Vector2(0.06, 0.11)]), "glass", Color.WHITE, 14)
+	k.lathe(Transform3D(Basis.IDENTITY, g + Vector3(0, 0.22, 0)), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.025, 0.0), Vector2(0.05, 0.07), Vector2(0.0, 0.075)]), "plastic", Color(0.22, 0.12, 0.06), 12)
+	# wall cupboard leaning with the hull, mugs on hooks beneath
+	var lb := Basis(Vector3.RIGHT, -HULL_LEAN)
+	k.box(Vector3(0, 1.55, 0.2), Vector3(w, 0.42, 0.28), "paint", Color(0.86, 0.84, 0.78), 0.008, lb)
+	k.box(Vector3(0, 1.55, 0.2) + lb * Vector3(0, 0, 0.145), Vector3(w - 0.02, 0.4, 0.012), "paint", Color(0.84, 0.82, 0.76), 0.004, lb)
+	k.box(Vector3(0, 1.55, 0.2) + lb * Vector3(0.3, -0.12, 0.16), Vector3(0.08, 0.018, 0.015), "metal", STEEL, 0.005, lb)
+	k.box(Vector3(0, 1.33, 0.27), Vector3(w - 0.1, 0.012, 0.03), "lamp", Color(1.0, 0.82, 0.6), 0.004)
+	for i in 3:
+		var hp := Vector3(-0.35 + i * 0.12, 1.3, 0.34)
+		k.cyl(hp, hp + Vector3(0, -0.03, 0.02), 0.003, "chrome", STEEL, 6)
+		k.push(Transform3D(Basis(Vector3.RIGHT, PI * 0.5), hp + Vector3(0, -0.1, 0.06)))
+		_mug(k, Vector3.ZERO, [Color(0.75, 0.2, 0.12), Color(0.2, 0.35, 0.55), Color(0.9, 0.85, 0.6)][i])
+		k.pop()
+	k.cyl(Vector3(-w * 0.5, 1.82, 0.36), Vector3(w * 0.5, 1.82, 0.36), 0.006, "chrome", STEEL, 8)
+	placard(k, d, Transform3D(lb, Vector3(0, 1.55, 0.2) + lb * Vector3(-0.25, 0.1, 0.152)), Vector2(0.14, 0.06), "GALLEY\nSECURE FOR TRANSIT", YELLOW, BLACK, 18)
+
+
+## Fold-down table on a hinged wall bracket with a flip-up jump seat.
+static func _fold_table(k: MeshKit, d: Array) -> void:
+	k.box(Vector3(0, 0.74, 0.08), Vector3(0.7, 0.06, 0.08), "metal", DARK, 0.006)
+	k.box(Vector3(0, 0.76, 0.38), Vector3(0.68, 0.025, 0.56), "wood", OAK, 0.008)
+	k.hinge(Vector3(-0.3, 0.75, 0.11), Vector3(0.3, 0.75, 0.11), 0.007)
+	for s in [-1.0, 1.0]:
+		k.tube(PackedVector3Array([Vector3(s * 0.3, 0.48, 0.05), Vector3(s * 0.3, 0.745, 0.5)]), 0.008, "chrome", STEEL, 6)
+	_mug(k, Vector3(0.12, 0.775, 0.48), Color(0.2, 0.35, 0.55))
+	k.box(Vector3(-0.12, 0.78, 0.38), Vector3(0.24, 0.01, 0.17), "plastic", BLACK, 0.008, Basis(Vector3.UP, -0.2))
+	k.box(Vector3(0.05, 0.778, 0.28), Vector3(0.14, 0.012, 0.2), "paper", Color(0.92, 0.9, 0.84), 0.002, Basis(Vector3.UP, 0.4))
+	# wall jump seat beside the table (folded down for use)
+	k.box(Vector3(0.62, 0.45, 0.25), Vector3(0.38, 0.06, 0.36), "leather", Color(0.42, 0.22, 0.14), 0.025)
+	k.box(Vector3(0.62, 0.41, 0.25), Vector3(0.38, 0.03, 0.36), "metal", DARK, 0.006)
+	k.box(Vector3(0.62, 0.42, 0.06), Vector3(0.4, 0.06, 0.04), "metal", DARK, 0.006)
+	k.tube(PackedVector3Array([Vector3(0.45, 0.15, 0.04), Vector3(0.45, 0.4, 0.4)]), 0.008, "chrome", STEEL, 6)
+	k.tube(PackedVector3Array([Vector3(0.79, 0.15, 0.04), Vector3(0.79, 0.4, 0.4)]), 0.008, "chrome", STEEL, 6)
+	k.box(Vector3(0.62, 0.75, 0.06), Vector3(0.36, 0.3, 0.04), "leather", Color(0.42, 0.22, 0.14), 0.02)
+
+
+## Compact wet-lab bench: ULT freezer drawers built in under the worktop,
+## microscope, centrifuge, analyser with display, specimen bins above.
+static func _lab_c(k: MeshKit, d: Array) -> void:
+	var w := 1.7
+	k.box(Vector3(0, 0.04, 0.24), Vector3(w - 0.04, 0.08, 0.4), "rubber", BLACK, 0.004)
+	# freezer: two insulated drawers with a control panel
+	k.box(Vector3(-0.45, 0.44, 0.24), Vector3(0.78, 0.72, 0.44), "paint", WHITE, 0.01)
+	for i in 2:
+		k.box(Vector3(-0.45, 0.25 + i * 0.33, 0.47), Vector3(0.74, 0.3, 0.03), "paint", WHITE * Color(0.97, 0.97, 0.99), 0.008)
+		k.box(Vector3(-0.45, 0.36 + i * 0.33, 0.495), Vector3(0.4, 0.025, 0.025), "metal", STEEL, 0.008)
+	k.box(Vector3(-0.2, 0.74, 0.471), Vector3(0.2, 0.06, 0.006), "plastic", Color(0.2, 0.3, 0.45), 0.003)
+	screen(d, Transform3D(Basis.IDENTITY, Vector3(-0.2, 0.74, 0.475)), Vector2(0.17, 0.045), "lab")
+	placard(k, d, Transform3D(Basis.IDENTITY, Vector3(-0.62, 0.74, 0.472)), Vector2(0.2, 0.05), "-80 °C SAMPLE STORE", Color(0.15, 0.35, 0.65), WHITE, 20)
+	_cabinet(k, Vector3(0.42, 0.44, 0.24), Vector3(0.84, 0.72, 0.44), WHITE, 2, false)
+	k.box(Vector3(0, 0.82, 0.27), Vector3(w + 0.02, 0.03, 0.54), "plastic", Color(0.16, 0.17, 0.18), 0.008)
+	k.box(Vector3(0, 0.845, 0.535), Vector3(w + 0.02, 0.02, 0.012), "plastic", Color(0.16, 0.17, 0.18), 0.004)
+	# utility rail on the leaning back panel
+	var lb := Basis(Vector3.RIGHT, -HULL_LEAN)
+	k.box(Vector3(0, 1.1, 0.08), Vector3(w, 0.5, 0.03), "paint", WHITE, 0.006, lb)
+	k.box(Vector3(0, 0.93, 0.13), Vector3(w, 0.06, 0.05), "metal", ALU, 0.006)
+	for i in 5:
+		var x := -0.7 + i * 0.35
+		k.box(Vector3(x, 0.93, 0.158), Vector3(0.07, 0.045, 0.008), "plastic", WHITE, 0.003)
+		k.cyl(Vector3(x - 0.01, 0.93, 0.16), Vector3(x - 0.01, 0.93, 0.164), 0.008, "plastic", BLACK, 10)
+	# instruments on the worktop
+	_sub(k, d, Transform3D(Basis.IDENTITY, Vector3(-0.45, 0.835, 0.3)), "_microscope")
+	_sub(k, d, Transform3D(Basis.IDENTITY, Vector3(0.3, 0.835, 0.27)), "_bench_instruments")
+	# specimen bins on the shelf above, leaning with the hull, sea rail
+	k.box(Vector3(0, 1.45, 0.17), Vector3(w, 0.02, 0.22), "metal", ALU, 0.003)
+	k.cyl(Vector3(-w * 0.5, 1.52, 0.28), Vector3(w * 0.5, 1.52, 0.28), 0.006, "chrome", STEEL, 8)
+	for i in 6:
+		var x := -0.7 + i * 0.28
+		var r := 0.05
+		k.lathe(Transform3D(Basis.IDENTITY, Vector3(x, 1.46, 0.17)), PackedVector2Array([Vector2(0, 0), Vector2(r, 0), Vector2(r, 0.15)]), "glass", Color.WHITE, 14)
+		k.cyl(Vector3(x, 1.46, 0.17), Vector3(x, 1.58, 0.17), r * 0.92, "plastic", Color(0.85, 0.82, 0.6), 12, 0.0)
+		k.sphere(Vector3(x, 1.52, 0.17), r * 0.5, "plastic", [Color(0.9, 0.75, 0.68), Color(0.85, 0.5, 0.4), Color(0.95, 0.92, 0.85)][i % 3], 8)
+		k.cyl(Vector3(x, 1.61, 0.17), Vector3(x, 1.63, 0.17), r * 1.03, "plastic", [BLUE, RED, WHITE][i % 3], 14)
+		placard(k, d, Transform3D(Basis.IDENTITY, Vector3(x, 1.53, 0.17 + r + 0.001)), Vector2(0.07, 0.04), "%s-%03d" % [["A", "B", "C"][i % 3], 17 + i * 11], Color(0.97, 0.97, 0.94), BLACK, 18)
+	placard(k, d, Transform3D(lb, Vector3(0, 1.1, 0.08) + lb * Vector3(0.55, 0.12, 0.016)), Vector2(0.26, 0.08), "WET LAB  ·  GLOVES AND EYE PROTECTION.\nFIXATIVES IN THE SEALED LOCKER.", YELLOW, BLACK, 18)
+
+
+## Fold-down maintenance bench with tool board, vice and bins.
+static func _work_c(k: MeshKit, d: Array) -> void:
+	var w := 1.4
+	k.box(Vector3(0, 0.86, 0.3), Vector3(w, 0.045, 0.55), "wood", Color(0.5, 0.36, 0.22), 0.006)
+	k.box(Vector3(0, 0.84, 0.04), Vector3(w, 0.05, 0.05), "metal", DARK, 0.006)
+	k.hinge(Vector3(-w * 0.45, 0.85, 0.06), Vector3(w * 0.45, 0.85, 0.06), 0.008)
+	for s in [-1.0, 1.0]:
+		k.tube(PackedVector3Array([Vector3(s * 0.6, 0.4, 0.03), Vector3(s * 0.6, 0.835, 0.5)]), 0.01, "metal", STEEL, 6)
+	_cabinet(k, Vector3(0, 0.2, 0.2), Vector3(w - 0.1, 0.36, 0.36), RED, 3, false)
+	# tool board leaning with the hull
+	var lb := Basis(Vector3.RIGHT, -HULL_LEAN)
+	k.push(Transform3D(lb, Vector3(0, 1.3, 0.1)))
+	k.box(Vector3(0, 0, -0.01), Vector3(w, 0.7, 0.02), "paint", Color(0.62, 0.6, 0.55), 0.004)
+	for ix in 27:
+		for iy in 13:
+			if (ix + iy) % 2 == 0:
+				k.box(Vector3(-0.65 + ix * 0.05, -0.3 + iy * 0.05, 0.0005), Vector3(0.008, 0.008, 0.001), "rubber", BLACK, 0.0)
+	for i in 4:
+		var p := Vector3(-0.55 + i * 0.12, 0.12, 0.02)
+		k.box(p, Vector3(0.022, 0.26 - i * 0.03, 0.006), "chrome", STEEL, 0.003)
+		k.torus(p + Vector3(0, 0.13 - i * 0.015, 0), Vector3.BACK, 0.018, 0.006, "chrome", STEEL, 12, 6)
+	for i in 3:
+		var p := Vector3(-0.02 + i * 0.09, 0.12, 0.02)
+		k.cyl(p + Vector3(0, 0.1, 0), p + Vector3(0, 0.0, 0), 0.012, "plastic", [RED, YELLOW, BLUE][i], 10, 0.003)
+		k.cyl(p, p - Vector3(0, 0.1, 0), 0.0035, "chrome", STEEL, 6)
+	k.cyl(Vector3(0.4, -0.05, 0.02), Vector3(0.4, 0.2, 0.02), 0.012, "wood", OAK, 10)
+	k.box(Vector3(0.4, 0.22, 0.02), Vector3(0.1, 0.03, 0.03), "cast", DARK, 0.006)
+	for i in 4:
+		var c := Vector3(-0.5 + i * 0.32, -0.25, 0.08)
+		k.box(c, Vector3(0.28, 0.12, 0.14), "plastic", [BLUE, YELLOW, BLUE, RED][i], 0.008)
+		k.box(c + Vector3(0, 0, 0.071), Vector3(0.14, 0.03, 0.002), "label", WHITE, 0.0)
+		text(d, Transform3D(Basis.IDENTITY, c + Vector3(0, 0, 0.0725)), ["O-RINGS", "FUSES", "M6 / M8", "CONNECTORS"][i], 20, BLACK)
+	k.pop()
+	# vice and a thruster motor under repair
+	var v := Vector3(-0.55, 0.885, 0.45)
+	k.box(v + Vector3(0, 0.04, 0), Vector3(0.14, 0.08, 0.14), "cast", BLUE, 0.01)
+	k.box(v + Vector3(0, 0.1, 0.05), Vector3(0.16, 0.05, 0.03), "cast", BLUE, 0.006)
+	k.cyl(v + Vector3(0, 0.06, 0.07), v + Vector3(0, 0.06, 0.18), 0.009, "chrome", STEEL, 10)
+	var mm := Vector3(0.05, 0.885, 0.32)
+	k.cyl(mm + Vector3(-0.1, 0.08, 0), mm + Vector3(0.12, 0.08, 0), 0.07, "metal", Color(0.3, 0.3, 0.32), 20, 0.01)
+	k.ring(mm + Vector3(0.12, 0.08, 0), mm + Vector3(0.135, 0.08, 0), 0.07, 0.018, "metal", ALU, 20)
+	k.torus(mm + Vector3(0.25, 0.004, 0.05), Vector3.UP, 0.04, 0.004, "rubber", BLACK, 16, 6)
+	k.box(Vector3(0.4, 0.89, 0.25), Vector3(0.3, 0.02, 0.22), "rubber", Color(0.12, 0.13, 0.12), 0.008)
+	k.box(Vector3(0.4, 0.99, 0.15), Vector3(0.3, 0.19, 0.015), "rubber", Color(0.12, 0.13, 0.12), 0.008, Basis(Vector3.RIGHT, -0.3))
+	screen(d, Transform3D(Basis(Vector3.RIGHT, -0.3), Vector3(0.4, 0.99, 0.15) + Basis(Vector3.RIGHT, -0.3) * Vector3(0, 0, 0.0085)), Vector2(0.26, 0.15), "diag")
+	placard(k, d, Transform3D(lb, Vector3(0, 1.3, 0.1) + lb * Vector3(0, 0.31, 0.002)), Vector2(0.5, 0.04), "RETURN EVERY TOOL. FOD KILLS THRUSTERS.", YELLOW, BLACK, 24)
+
+
+## Electrical distribution set into the hull side (two sections, breaker
+## rows, meters, lockout) - the compact successor of the switchboard.
+static func _switch_c(k: MeshKit, d: Array) -> void:
+	var w := 1.2
+	k.box(Vector3(0, 0.05, 0.2), Vector3(w, 0.1, 0.36), "paint", DARK, 0.004)
+	var lb := Basis(Vector3.RIGHT, -HULL_LEAN * 0.6)
+	for i in 2:
+		var x := -w * 0.25 + i * w * 0.5
+		k.box(Vector3(x, 0.85, 0.18), Vector3(w * 0.5 - 0.006, 1.5, 0.36), "paint", LIGHT_GREY, 0.008, lb)
+		var door := Vector3(x, 0.85, 0.18) + lb * Vector3(0, 0, 0.188)
+		k.box(door, Vector3(w * 0.5 - 0.03, 1.42, 0.016), "paint", LIGHT_GREY, 0.005, lb)
+		k.gauge(door + lb * Vector3(-0.12, 0.55, 0.01), lb * Vector3.BACK, 0.045, 0.45 + i * 0.15)
+		k.gauge(door + lb * Vector3(0.06, 0.55, 0.01), lb * Vector3.BACK, 0.045, 0.6)
+		for j in 3:
+			k.indicator(door + lb * Vector3(-0.12 + j * 0.05, 0.43, 0.009), lb * Vector3.BACK, 0.005, [LED_G, LED_A, LED_R][j], "led" if j == 0 else "plastic")
+		for r in 3:
+			var ry := 0.18 - r * 0.15
+			k.box(door + lb * Vector3(0, ry, 0.012), Vector3(0.48, 0.03, 0.006), "metal", ALU, 0.001, lb)
+			for mo in 11:
+				k.box(door + lb * Vector3(-0.18 + mo * 0.036, ry, 0.02), Vector3(0.017, 0.08, 0.018), "plastic", WHITE, 0.002, lb)
+				k.box(door + lb * Vector3(-0.18 + mo * 0.036, ry + (0.011 if (mo + r + i) % 7 != 0 else -0.011), 0.031), Vector3(0.008, 0.016, 0.008), "plastic", [BLUE, BLACK, RED][r], 0.002, lb)
+		placard(k, d, Transform3D(lb, door + lb * Vector3(0, 0.33, 0.009)), Vector2(0.32, 0.035), ["DB-1  300 V DC  ·  LIFE SUPPORT", "DB-2  230 V AC  ·  AUX"][i], WHITE, BLACK, 24, true)
+		placard(k, d, Transform3D(lb, door + lb * Vector3(0, -0.45, 0.009)), Vector2(0.16, 0.1), "DANGER\n300 V DC\nISOLATE FIRST", YELLOW, BLACK, 20)
+		k.hinge(door + lb * Vector3(-w * 0.25 + 0.02, 0.6, 0.012), door + lb * Vector3(-w * 0.25 + 0.02, -0.6, 0.012))
+	var lk := Vector3(w * 0.25 + 0.2, 0.75, 0.38)
+	k.torus(lk + Vector3(0, 0.03, 0), Vector3(0, 0, 1), 0.012, 0.0025, "chrome", STEEL, 12, 6)
+	k.box(lk, Vector3(0.03, 0.035, 0.014), "plastic", RED, 0.004)
+	k.box(lk + Vector3(0.0, -0.07, 0.004), Vector3(0.05, 0.09, 0.002), "paper", RED, 0.0)
+	text(d, Transform3D(Basis.IDENTITY, lk + Vector3(0, -0.07, 0.0055)), "DANGER\nDO NOT\nOPERATE", 16, WHITE)
+
+
+## Floor hatch lifted for maintenance: the bilge below with battery modules,
+## a pump, pipework; a chain guard around the opening.
+static func _floor_pit(k: MeshKit, d: Array) -> void:
+	var hw := 0.4
+	var hl := 0.5
+	k.box(Vector3(0, -0.3, 0), Vector3(hw * 2.0 + 0.04, 0.6, hl * 2.0 + 0.04), "paint", Color(0.25, 0.27, 0.27), 0.01, Basis.IDENTITY, 4)
+	for r in 2:
+		for c in 3:
+			var p := Vector3(-0.25 + c * 0.25, -0.42, -0.2 + r * 0.42)
+			k.box(p, Vector3(0.22, 0.3, 0.36), "paint", Color(0.2, 0.22, 0.24), 0.005)
+			k.indicator(p + Vector3(0.06, 0.15, 0.1), Vector3.UP, 0.004, LED_G)
+	k.tube(PackedVector3Array([Vector3(-hw - 0.1, -0.12, -0.3), Vector3(hw + 0.1, -0.12, -0.3)]), 0.035, "paint", GREEN, 12)
+	k.tube(PackedVector3Array([Vector3(-hw - 0.1, -0.15, 0.32), Vector3(hw + 0.1, -0.15, 0.32)]), 0.025, "paint", RED, 10)
+	# lifted plate leaning on the frame, chain guard on posts
+	k.box(Vector3(-hw - 0.32, 0.4, 0), Vector3(0.025, 0.85, hl * 2.0), "metal", Color(0.46, 0.48, 0.46), 0.004, Basis(Vector3.BACK, 0.25))
+	var posts := [Vector3(-hw - 0.08, 0, -hl - 0.08), Vector3(hw + 0.08, 0, -hl - 0.08), Vector3(hw + 0.08, 0, hl + 0.08), Vector3(-hw - 0.08, 0, hl + 0.08)]
+	for p in posts:
+		k.cyl(p, p + Vector3(0, 0.75, 0), 0.02, "paint", YELLOW, 10)
+	for i in 4:
+		k.cable(posts[i] + Vector3(0, 0.7, 0), posts[(i + 1) % 4] + Vector3(0, 0.7, 0), 0.12, 0.007, "paint", RED)
+	placard(k, d, Transform3D(Basis.IDENTITY, Vector3(0, 0.55, hl + 0.081)), Vector2(0.22, 0.07), "OPEN DECK HATCH\nBATTERY MAINTENANCE", YELLOW, BLACK, 20)
+
+
+## Overhead escape hatch with its ladder (engineering).
+static func _escape_ladder(k: MeshKit, d: Array) -> void:
+	for x in [-0.2, 0.2]:
+		k.box(Vector3(x, 1.2, 0), Vector3(0.04, 2.4, 0.06), "paint", YELLOW, 0.008)
+	for i in 8:
+		k.cyl(Vector3(-0.2, 0.25 + i * 0.28, 0), Vector3(0.2, 0.25 + i * 0.28, 0), 0.014, "metal", STEEL, 10)
+	k.cyl(Vector3(0, 2.32, 0), Vector3(0, 2.45, 0), 0.42, "paint", Color(0.5, 0.52, 0.51), 32, 0.02)
+	k.torus(Vector3(0, 2.3, 0), Vector3.UP, 0.22, 0.016, "paint", RED, 24, 8)
+	for i in 4:
+		var a := i * PI * 0.5 + 0.4
+		k.cyl(Vector3(0, 2.3, 0), Vector3(cos(a) * 0.22, 2.3, sin(a) * 0.22), 0.008, "paint", RED, 6)
+	placard(k, d, Transform3D(Basis.IDENTITY, Vector3(0, 1.75, 0.032)), Vector2(0.3, 0.06), "ESCAPE TRUNK\nSURFACE USE ONLY", YELLOW, BLACK, 20)
+
+
+## The bow viewport's thick acrylic/sapphire edge and retaining hardware
+## are built in Station; this is the inspection placard on the ring.
+static func _viewport_plate(k: MeshKit, d: Array) -> void:
+	k.box(Vector3.ZERO, Vector3(0.42, 0.14, 0.006), "metal", Color(0.7, 0.68, 0.6), 0.002)
+	k.corner_screws(Vector3(0, 0, 0.003), Vector2(0.21, 0.07), Vector3.BACK, 0.012, 0.004)
+	text(d, Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.0035)), "VIEWPORT VP-1  ·  SN 0417-S\nSAPPHIRE-PMMA LAMINATE  t = 200 MM\nRATED 1 250 BAR  ·  CYCLES 0412 / 2000\nLAST INSPECTION 14 OCT  ·  NEXT 400 CYCLES", 22, Color(0.08, 0.08, 0.08))

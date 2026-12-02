@@ -31,7 +31,7 @@ var _winch_down := false
 var _rov_y := 0.12
 var _rov_lights := false
 var _door_open := true
-var _door_angle := -100.0
+var _door_angle := 90.0
 var _args := {}
 
 
@@ -58,13 +58,13 @@ func _ready() -> void:
 	player = Player.new()
 	player.name = "Player"
 	add_child(player)
-	player.place(Transform3D(Basis(Vector3.UP, PI), Vector3(0.3, 0.05, 6.2)))
+	player.place(Transform3D(Basis(Vector3.UP, PI), Vector3(0.2, 0.05, 3.4)))
 	player.camera.make_current()
 	player.footstep.connect(sound.footstep)
 	cam = InspectionCamera.new()
 	cam.name = "InspectionCamera"
 	add_child(cam)
-	cam.place(Vector3(-11.0, 3.0, 27.0), Vector3(0.0, 0.5, 8.0))
+	cam.place(Vector3(-6.5, 2.0, 15.0), Vector3(0.0, 0.6, 4.5))
 	hud = Hud.new()
 	add_child(hud)
 	director.status.connect(hud.show_status)
@@ -193,7 +193,7 @@ func set_scenario(i: int, instant := false) -> void:
 	RigData.site_code = sd.site
 	RigData.position_text = sd.pos
 	RigData.sonar_range = sd.sonar
-	RigData.altitude = 2.8
+	RigData.altitude = 2.2
 	RigData.log_line("SITE %s  DEPTH %d M" % [sd.site, int(sd.depth)])
 	sound.set_scenario(i)
 	displays.tick(1.0, Vector3.ZERO, true)
@@ -222,14 +222,12 @@ func _fog_carves() -> void:
 
 func _probes() -> void:
 	var rooms := [
-		[Vector3(0, 1.5, 0), Vector3(6.2, 3.2, 6.2)],
-		[Vector3(0, 1.7, 3.9), Vector3(4.8, 3.5, 3.6)],
-		[Vector3(0, 1.7, 8.1), Vector3(4.8, 3.5, 4.8)],
-		[Vector3(0, 2.0, 13.3), Vector3(7.4, 4.0, 7.4)],
-		[Vector3(0, 1.7, -4.2), Vector3(4.8, 3.5, 4.3)],
-		[Vector3(0, 1.7, -8.9), Vector3(4.8, 3.5, 4.9)],
-		[Station.BAY_C + Vector3(0, 2.0, 0), Vector3(7.0, 4.2, 7.0)],
-		[Vector3(-4.3, 1.4, 0), Vector3(2.9, 2.6, 2.6)],
+		[Vector3(0, 1.2, 4.15), Vector3(2.8, 2.4, 2.3)],
+		[Vector3(0, 1.0, 6.25), Vector3(2.8, 2.6, 1.9)],
+		[Vector3(0, 1.2, 1.6), Vector3(2.8, 2.4, 2.8)],
+		[Vector3(0, 1.2, -1.3), Vector3(2.8, 2.4, 3.0)],
+		[Vector3(0, 1.2, -4.1), Vector3(2.8, 2.4, 2.6)],
+		[Station.BAY_C + Vector3(0, 1.25, 0), Vector3(3.6, 2.6, 3.6)],
 	]
 	for r in rooms:
 		var p := ReflectionProbe.new()
@@ -258,7 +256,7 @@ func _camera_feed() -> void:
 	feed_cam.far = 120.0
 	feed_cam.cull_mask = Station.LAYER_EXT
 	feed_vp.add_child(feed_cam)
-	feed_cam.look_at_from_position(Vector3(2.6, -0.4, 16.7), Vector3(5.0, -2.6, 28.0))
+	feed_cam.look_at_from_position(Vector3(2.05, -0.6, 6.1), Vector3(4.5, -2.2, 16.0))
 
 
 # --- input -------------------------------------------------------------------
@@ -435,8 +433,8 @@ func _process(dt: float) -> void:
 	station.rov.rotation.y = sin(_elapsed * 0.13) * 0.04
 	RigData.rov_deployed = _rov_y < -0.5
 	RigData.tether_out = (0.12 - _rov_y) * 4.0
-	var top := Vector3(0.0, 3.14, 0.0)
-	var bot := station.rov.position + Vector3(-0.3, 1.22, 0)
+	var top := station.tether_top
+	var bot := station.rov.position + station.rov_tether
 	station.tether.position = (top + bot) * 0.5
 	station.tether.scale = Vector3(1, top.distance_to(bot), 1)
 	var rl := 1.0 if (_rov_lights and director.power > 0.5) else 0.0
@@ -445,12 +443,12 @@ func _process(dt: float) -> void:
 			l.visible = rl > 0.0
 		else:
 			(l as GeometryInstance3D).set_instance_shader_parameter("lamp_glow", rl)
-	_door_angle = move_toward(_door_angle, -100.0 if _door_open else 0.0, dt * 70.0)
+	_door_angle = move_toward(_door_angle, 90.0 if _door_open else 0.0, dt * 70.0)
 	station.airlock_door.rotation.y = deg_to_rad(_door_angle)
 	# displays and the exterior camera feed
 	displays.tick(dt, view.global_position)
 	_feed_t -= dt
-	if _feed_t <= 0.0 and view.global_position.distance_to(Vector3(-1.5, 1.5, 8.15)) < 9.0:
+	if _feed_t <= 0.0 and view.global_position.distance_to(Vector3(-1.0, 1.3, 4.2)) < 9.0:
 		_feed_t = 0.2
 		feed_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -503,12 +501,12 @@ func _smoke() -> void:
 		print(("PASS  " if cond else "FAIL  ") + what)
 		if not cond:
 			fails.append(what)
-	ok.call(station.interactables.size() >= 20, "rig interactables: %d" % station.interactables.size())
-	ok.call(station.interior_lights.size() >= 25, "interior lights: %d" % station.interior_lights.size())
+	ok.call(station.interactables.size() >= 18, "rig interactables: %d" % station.interactables.size())
+	ok.call(station.interior_lights.size() >= 15, "interior lights: %d" % station.interior_lights.size())
 	ok.call(station.flood_lights.size() >= 10, "exterior floodlights: %d" % station.flood_lights.size())
-	ok.call(station.emergency_lights.size() >= 9, "emergency lights: %d" % station.emergency_lights.size())
-	ok.call(station.display_faces.size() >= 12, "live displays: %d" % station.display_faces.size())
-	ok.call(station.seats.size() == 2, "dome seats: %d" % station.seats.size())
+	ok.call(station.emergency_lights.size() >= 5, "emergency lights: %d" % station.emergency_lights.size())
+	ok.call(station.display_faces.size() >= 8, "live displays: %d" % station.display_faces.size())
+	ok.call(station.seats.size() == 1, "viewport seat: %d" % station.seats.size())
 	var missing: Array[String] = []
 	for s in station.sounds:
 		if AssetResolver.shared().get_audio_variants(s.name).is_empty():
@@ -547,7 +545,7 @@ func _smoke() -> void:
 	Input.parse_input_event(mm)
 	await _frames(4)
 	ok.call(player.look_angles().y < lb.y - 0.2, "mouse tilts the view vertically")
-	player.place(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, -3.0)))
+	player.place(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, -1.0)))
 	player.set_look(0.0, 0.0)
 	var w0 := player.global_position
 	var kw := InputEventKey.new()
@@ -588,7 +586,7 @@ func _smoke() -> void:
 	await _wait(4.0)
 	ok.call(director.power > 0.95, "power restored")
 	player.sit(station.seats[0].eye, station.seats[0].yaw)
-	ok.call(player.seated, "sit beneath the dome")
+	ok.call(player.seated, "sit at the bow viewport")
 	player.stand()
 	_toggle_camera()
 	await _wait(0.3)
@@ -623,19 +621,19 @@ func _shots(dir: String) -> void:
 	await _wait(2.0)
 	var only: String = _args.get("only", "")
 	var list := [
-		["01_control_room", Vector3(0.35, 0.05, 6.0), PI - 0.05, -0.1, ""],
-		["02_rov_pilot_station", Vector3(0.55, 0.05, 7.1), PI * 0.5 - 0.35, -0.3, ""],
-		["03_comms_and_nav", Vector3(-0.45, 0.05, 7.6), -PI * 0.5 - 0.15, -0.28, ""],
-		["04_laboratory", Vector3(0.95, 0.05, 3.15), PI - 0.75, -0.18, ""],
-		["05_microscope_bench", Vector3(-0.55, 0.05, 3.3), PI * 0.5 + 0.35, -0.42, ""],
-		["06_observation_dome", Vector3(0.5, 0.05, 10.6), PI - 0.08, 0.05, ""],
-		["07_quarters", Vector3(-0.55, 0.05, -3.3), -0.6, -0.2, ""],
-		["08_galley_and_dinette", Vector3(0.55, 0.05, -3.1), 0.75, -0.22, ""],
-		["09_engineering", Vector3(-0.2, 0.05, -6.8), -0.12, -0.12, ""],
-		["10_switchboard_workbench", Vector3(0.15, 0.05, -7.5), -1.2, -0.18, ""],
-		["11_rov_hangar", Vector3(4.4, 0.05, -1.35), -2.1, -0.18, ""],
-		["12_node_and_diver_lock", Vector3(1.6, 0.05, -0.9), 1.25, -0.08, ""],
-		["13_blackout_control_room", Vector3(0.35, 0.05, 6.0), PI - 0.05, -0.1, "blackout"],
+		["01_control_and_viewport", Vector3(0.2, 0.05, 2.6), PI - 0.04, -0.08, ""],
+		["02_rov_pilot_station", Vector3(0.5, 0.05, 3.7), PI * 0.5 + 0.35, -0.3, ""],
+		["03_systems_console", Vector3(-0.45, 0.05, 3.55), -PI * 0.5 - 0.3, -0.28, ""],
+		["04_wet_lab", Vector3(0.65, 0.05, 2.75), 0.85, -0.22, ""],
+		["05_microscope_bench", Vector3(-0.2, 0.05, 1.35), PI * 0.5 + 0.45, -0.42, ""],
+		["06_observation_sphere", Vector3(0.25, 0.05, 4.3), PI - 0.05, -0.02, ""],
+		["07_living_bunk", Vector3(0.5, 0.05, -0.35), 0.6, -0.2, ""],
+		["08_galley_and_table", Vector3(-0.45, 0.05, -2.45), -2.35, -0.22, ""],
+		["09_engineering", Vector3(0.0, 0.05, -2.55), 0.05, -0.15, ""],
+		["10_switchboard_workbench", Vector3(-0.2, 0.05, -3.0), -0.75, -0.2, ""],
+		["11_wet_porch_rov", Vector3(2.12, 0.05, 1.25), -PI * 0.5 + 0.25, -0.3, ""],
+		["12_trunk_from_lab", Vector3(-0.45, 0.05, 1.55), -PI * 0.5, -0.06, ""],
+		["13_blackout_control", Vector3(0.2, 0.05, 2.6), PI - 0.04, -0.08, "blackout"],
 	]
 	for s in list:
 		if only != "" and not String(s[0]).begins_with(only):
@@ -656,10 +654,11 @@ func _shots(dir: String) -> void:
 		await _wait(7.0)
 	# the dome at each depth, seated, then the vehicle from outside
 	var ext := [
-		["exterior_overview", Vector3(-17.0, 6.5, 29.0), Vector3(0.0, 0.5, 3.0)],
-		["exterior_bow_and_dome", Vector3(-5.0, 0.5, 25.0), Vector3(0.0, 1.0, 12.0)],
-		["exterior_starboard_hangar", Vector3(19.0, 2.5, -6.0), Vector3(4.0, 0.0, 0.0)],
-		["exterior_module_bays", Vector3(-10.5, -0.6, 9.0), Vector3(-3.3, -1.6, 3.5)],
+		["exterior_overview", Vector3(-8.0, 3.6, 13.0), Vector3(0.2, 0.4, 0.8)],
+		["exterior_bow_viewport", Vector3(-2.6, 1.3, 11.5), Vector3(0.0, 0.85, 5.8)],
+		["exterior_starboard_porch", Vector3(10.5, 2.2, -3.5), Vector3(2.8, 0.3, 1.0)],
+		["exterior_module_bays", Vector3(-7.2, -0.4, 5.5), Vector3(-2.4, -1.0, 1.0)],
+		["exterior_stern", Vector3(6.0, 3.2, -13.0), Vector3(0.0, 0.6, -3.5)],
 	]
 	for sc in [Scenario.SHELF, Scenario.DEEP, Scenario.HADAL]:
 		var key: String = Scenario.get_data(sc).key
@@ -670,7 +669,7 @@ func _shots(dir: String) -> void:
 		if camera_mode:
 			_toggle_camera()
 		player.sit(station.seats[0].eye, station.seats[0].yaw)
-		player.set_look(player.look_angles().x + 0.1, -0.06)
+		player.set_look(player.look_angles().x + 0.5, 0.06)
 		if sc == Scenario.DEEP:
 			shapes.trigger(2, 1.0)
 			shapes._t = shapes._dur * 0.45

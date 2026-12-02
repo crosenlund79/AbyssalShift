@@ -63,7 +63,7 @@ func _fish_mesh(len_m: float, c: Color, belly: Color) -> ArrayMesh:
 func _make_schools(small: ArrayMesh, n_schools: int, per: int, spread: float, beat: float) -> void:
 	for s in small.get_surface_count():
 		small.surface_set_material(s, _creature_mat(0, 0.28, 9.0, 0.035))
-	var centers := [Vector3(-12.0, 1.5, 24.0), Vector3(10.0, 0.5, 26.0), Vector3(-15.0, 0.0, -14.0), Vector3(4.0, -1.0, 32.0), Vector3(16.0, 2.5, 10.0), Vector3(-18.0, 3.0, 8.0), Vector3(0.0, 6.0, 22.0)]
+	var centers := [Vector3(-10.0, 1.5, 17.0), Vector3(9.0, 0.5, 19.0), Vector3(-13.0, 0.0, -10.0), Vector3(3.0, -1.0, 25.0), Vector3(13.0, 2.5, 6.0), Vector3(-14.0, 3.0, 4.0), Vector3(0.0, 5.0, 15.0)]
 	for ci in n_schools:
 		var c: Vector3 = centers[ci % centers.size()]
 		var mm := MultiMesh.new()
@@ -117,7 +117,7 @@ func _amphipods() -> void:
 	var mesh := m.build()
 	for s in mesh.get_surface_count():
 		mesh.surface_set_material(s, _creature_mat(0, 0.03, 20.0, 0.002))
-	var centers := [Vector3(-4.0, 0, 21.0), Vector3(3.5, 0, 19.0), Vector3(-7.0, 0, 12.0)]
+	var centers := [Vector3(-3.0, 0, 14.0), Vector3(3.0, 0, 12.0), Vector3(-5.5, 0, 9.5)]
 	for c0 in centers:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -157,7 +157,7 @@ func _jellyfish(count: int, glowing: bool) -> void:
 		add_child(mi)
 		var a := _rng.randf() * TAU
 		var r := _rng.randf_range(9.0, 26.0)
-		var base := Vector3(cos(a) * r, _rng.randf_range(1.0, 9.0), sin(a) * r + 10.0)
+		var base := Vector3(cos(a) * r, _rng.randf_range(1.0, 9.0), sin(a) * r + 4.0)
 		mi.position = base
 		_jellies.append({"n": mi, "p": base, "v": Vector3(_rng.randf_range(-0.08, 0.08), 0, _rng.randf_range(-0.08, 0.08)), "ph": _rng.randf() * TAU})
 

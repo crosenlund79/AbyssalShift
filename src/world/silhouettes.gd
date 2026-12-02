@@ -24,7 +24,7 @@ var _flash_t := -1.0
 var _flash_p := Vector3.ZERO
 var _flash_v := Vector3.ZERO
 
-const VIEW := Vector3(0.0, 1.5, 13.3)     ## the dome
+const VIEW := Vector3(0.0, 1.14, 5.3)     ## the bow viewport seat
 var _forms: Array[MeshInstance3D] = []
 var _active := -1
 var _t := 0.0
