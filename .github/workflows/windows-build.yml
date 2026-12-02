@@ -1,0 +1,87 @@
+name: Windows build
+
+# Builds the portable Windows x64 prototype and uploads it as a downloadable
+# artifact (extract and run AbyssalShift.exe; no Godot install needed).
+# Adapted from VoxelRacing's Windows build workflow.
+on:
+  push:
+    branches:
+      - "claude/**"
+      - "main"
+  workflow_dispatch:
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+  GODOT_RELEASE: "4.7.2-stable"
+
+jobs:
+  export-windows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Names
+        id: n
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
+          short=$(echo "${GITHUB_SHA}" | cut -c1-7)
+          echo "artifact=AbyssalShift_VP001_Windows_x64_v${version}_${short}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Godot and export templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-${{ env.GODOT_RELEASE }}-windows
+
+      - name: Download Godot and the Windows export template
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}"
+          mkdir -p ~/godot
+          curl -fsSL -o /tmp/godot.zip "${base}/Godot_v${GODOT_RELEASE}_linux.x86_64.zip"
+          unzip -q -o /tmp/godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_RELEASE}_linux.x86_64 ~/godot/godot
+          chmod +x ~/godot/godot
+          curl -fsSL -o /tmp/templates.tpz "${base}/Godot_v${GODOT_RELEASE}_export_templates.tpz"
+          dest=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$dest"
+          unzip -q -o -j /tmp/templates.tpz "templates/version.txt" "templates/windows_release_x86_64.exe" "templates/windows_debug_x86_64.exe" -d "$dest"
+          ls -la "$dest"
+
+      - name: Import the project
+        run: ~/godot/godot --headless --path . --import || true
+
+      - name: Smoke check (scripts load, world builds headless)
+        run: |
+          set -euo pipefail
+          timeout 300 ~/godot/godot --headless --path . --quit-after 600 2>&1 | tee /tmp/run.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/run.log; then exit 1; fi
+
+      - name: Export Windows x64
+        run: |
+          set -euo pipefail
+          out="build/windows"
+          mkdir -p "$out"
+          ~/godot/godot --headless --path . --export-release "Windows x64" "$out/AbyssalShift.exe"
+          test -s "$out/AbyssalShift.exe"
+          mkdir -p "$out/custom/graphics" "$out/custom/audio"
+          sed -e "s/{COMMIT}/${GITHUB_SHA}/g" tools/windows/README.txt > "$out/README.txt"
+          ls -la "$out"
+
+      - name: Upload ${{ steps.n.outputs.artifact }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.n.outputs.artifact }}
+          path: build/windows/
+          retention-days: 30
