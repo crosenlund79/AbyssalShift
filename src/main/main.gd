@@ -208,16 +208,22 @@ func _camera_feed() -> void:
 
 # --- input -------------------------------------------------------------------
 
-func _unhandled_input(e: InputEvent) -> void:
+## Mouse look and capture run in _input, before the GUI: no HUD control can
+## swallow them (the captured cursor sits at screen centre, under the HUD).
+func _input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		get_viewport().set_input_as_handled()
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		if camera_mode:
 			cam.mouse_look(e.relative)
 		else:
 			player.mouse_look(e.relative)
-		return
+		get_viewport().set_input_as_handled()
+
+
+func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey and e.pressed and not e.echo):
 		return
 	match e.physical_keycode:
@@ -379,6 +385,11 @@ func _wait(sec: float) -> void:
 	await get_tree().create_timer(sec).timeout
 
 
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
 func _smoke() -> void:
 	var fails: Array[String] = []
 	var ok := func(cond: bool, what: String) -> void:
@@ -429,6 +440,54 @@ func _smoke() -> void:
 		await get_tree().physics_frame
 	ok.call(player.global_position.y > -0.3 and player.global_position.y < 0.5, "player stands on the deck (y %.2f)" % player.global_position.y)
 	ok.call(player.global_position.distance_to(p0) > 0.2, "player moves")
+	# conventional FPS controls through real input events
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	await _frames(4)
+	var la := player.look_angles()
+	var mm := InputEventMouseMotion.new()
+	mm.relative = Vector2(300, 0)
+	Input.parse_input_event(mm)
+	await _frames(4)
+	var lb := player.look_angles()
+	ok.call(absf(lb.x - la.x) > 0.3, "mouse turns the view horizontally (yaw %.2f -> %.2f)" % [la.x, lb.x])
+	mm = InputEventMouseMotion.new()
+	mm.relative = Vector2(0, 200)
+	Input.parse_input_event(mm)
+	await _frames(4)
+	ok.call(player.look_angles().y < lb.y - 0.2, "mouse tilts the view vertically (pitch %.2f -> %.2f)" % [lb.y, player.look_angles().y])
+	player.set_look(PI * 0.5, 0.0)   # face west (-X)
+	var w0 := player.global_position
+	var kw := InputEventKey.new()
+	kw.physical_keycode = KEY_W
+	kw.pressed = true
+	Input.parse_input_event(kw)
+	for i in 30:
+		await get_tree().physics_frame
+	kw = kw.duplicate()
+	kw.pressed = false
+	Input.parse_input_event(kw)
+	var wd := player.global_position - w0
+	ok.call(wd.x < -0.2 and absf(wd.z) < absf(wd.x) * 0.3, "W walks where the view faces (moved %s)" % [wd])
+	player.place(Transform3D(Basis.IDENTITY, Vector3(0.3, 0.05, -4.2)))
+	var esc := InputEventKey.new()
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	Input.parse_input_event(esc)
+	await _frames(4)
+	ok.call(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "Escape releases the mouse (mode %d)" % Input.mouse_mode)
+	var yb := player.look_angles().x
+	mm = InputEventMouseMotion.new()
+	mm.relative = Vector2(300, 0)
+	Input.parse_input_event(mm)
+	await _frames(4)
+	ok.call(is_equal_approx(player.look_angles().x, yb), "released mouse does not turn the view")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = get_viewport().get_visible_rect().size * 0.5
+	Input.parse_input_event(click)
+	await _frames(4)
+	ok.call(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "clicking back in recaptures the mouse")
 	director.toggle_floods()
 	await _wait(1.2)
 	ok.call(not director.floods_on and not station.flood_lights[0].visible, "floodlights switch off")

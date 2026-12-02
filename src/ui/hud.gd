@@ -28,6 +28,7 @@ func _ready() -> void:
 	_dot = ColorRect.new()
 	_dot.size = Vector2(4, 4)
 	_dot.color = Color(1, 1, 1, 0.55)
+	_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE  # never swallow the captured cursor's motion
 	add_child(_dot)
 	_prompt = _label(18, Color(0.95, 0.92, 0.82))
 	_prompt.size = Vector2(600, 30)
