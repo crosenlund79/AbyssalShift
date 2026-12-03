@@ -227,7 +227,7 @@ func _sound(name: String, pos: Vector3, db: float = 0.0, size: float = 3.0, max_
 	sounds.append({"name": name, "pos": pos, "db": db, "size": size, "max": max_d, "bus": bus})
 
 
-func _sign(parent: Node3D, text: String, pos: Vector3, yaw_deg: float, px: int = 50, color := Color(0.1, 0.1, 0.1), layer := LAYER_INT, pixel := 0.0006) -> void:
+func _sign(parent: Node3D, text: String, pos: Vector3, yaw_deg: float, px: int = 50, color := Color(0.1, 0.1, 0.1), layer := LAYER_INT, pixel := 0.0006) -> Label3D:
 	var l := Label3D.new()
 	l.text = text
 	l.font = RigProps.label_font()
@@ -241,6 +241,7 @@ func _sign(parent: Node3D, text: String, pos: Vector3, yaw_deg: float, px: int =
 	l.shaded = true
 	l.double_sided = false
 	parent.add_child(l)
+	return l
 
 
 ## Point on the hull's inner wall at polar angle phi (0 = starboard,
@@ -474,6 +475,13 @@ func _viewport() -> void:
 	desk_lamp_mesh = _mesh(self, lk.build(), Vector3.ZERO, LAYER_INT)
 	desk_lamp = _light(self, head + Vector3(0.05, -0.12, 0.0), WARM, 0.35, 2.4, true)
 	seats.append({"eye": Vector3(0, 1.14, BOW_Z - 0.33), "yaw": 0.0, "prompt": "Sit"})
+	_interact(Vector3(0.62, 0.78, BOW_Z - 0.1), "Biosignature overlay (seated)", "overlay", 0.12)
+	var ovs := MeshKit.new()
+	ovs.box(Vector3(0.62, 0.745, BOW_Z - 0.1), Vector3(0.13, 0.05, 0.1), "paint", RigProps.PANEL, 0.008)
+	ovs.toggle(Vector3(0.635, 0.77, BOW_Z - 0.1), Vector3.UP, false)
+	ovs.indicator(Vector3(0.585, 0.77, BOW_Z - 0.12), Vector3.UP, 0.007, Color(0.3, 0.9, 1.0))
+	_mesh(self, ovs.build(), Vector3.ZERO, LAYER_INT)
+	_sign(self, "BIO OVERLAY", Vector3(0.62, 0.745, BOW_Z - 0.152), 180.0, 14, Color(0.7, 0.95, 1.0))
 	_interact(Vector3(0, 0.75, BOW_Z - 0.2), "Sit and watch the ocean", "sit:0", 0.45)
 	_interact(head, "Reading light", "desk_lamp", 0.15)
 	_light(self, pc + Vector3(0, 0.25, 0.6), WARM, 0.2, 2.2)
@@ -501,13 +509,21 @@ func _control() -> void:
 		gl.light_specular = 0.2
 	_emergency(self, _hull_pt(deg_to_rad(80.0), 3.25, 0.05), 0.0)
 	radio_pos = Vector3(1.0, 0.95, 4.6)
-	_interact(Vector3(-0.92, 0.9, 3.75), "ROV lights and cameras", "rov_lights", 0.22)
+	_interact(Vector3(-0.87, 0.86, 4.68), "ROV pilot station: launch / take control", "rov_pilot", 0.22)
+	_interact(Vector3(-0.92, 0.9, 3.75), "ROV lights", "rov_lights", 0.22)
 	_interact(Vector3(-0.98, 1.35, 4.2), "Exterior inspection camera", "camera", 0.3)
 	_interact(Vector3(0.92, 0.95, 4.55), "Topside radio / acoustic modem", "radio", 0.22)
 	_interact(Vector3(0.95, 0.8, 3.53), "Main breaker (blackout test)", "blackout", 0.14)
 	_interact(Vector3(0.92, 0.95, 3.7), "Exterior floodlights", "toggle_floods", 0.2)
 	_interact(Vector3(0.95, 1.2, 4.15), "Interior lights", "toggle_interior", 0.18)
-	_interact(Vector3(0.9, 0.82, 3.95), "Depth scenario selector", "depth", 0.16)
+	_interact(Vector3(0.95, 0.8, 4.0), "Silent running", "silent", 0.14)
+	var srs := MeshKit.new()
+	srs.box(Vector3(1.0, 0.8, 4.0), Vector3(0.04, 0.1, 0.12), "paint", RigProps.PANEL, 0.006)
+	srs.toggle(Vector3(0.98, 0.8, 4.0), Vector3.LEFT, false, RigProps.RED)
+	_mesh(self, srs.build(), Vector3.ZERO, LAYER_INT)
+	_sign(self, "SILENT RUNNING", Vector3(0.975, 0.875, 4.0), -90.0, 14, Color(0.9, 0.9, 0.86))
+	_interact(Vector3(0.9, 0.82, 3.95), "Supplemental power: inspect", "panel:power", 0.16)
+	_manual_binder(Vector3(-1.09, 0.728, 3.98))
 	_sign(self, "CONTROL", Vector3(0, 2.12, FRAMES[0] + 0.12), 0.0, 44)
 	_sound("interior/instruments_loop", Vector3(0, 1.2, 4.2), -8.0, 2.0, 8.0)
 	_sound("interior/vent_loop", Vector3(0.4, 2.1, 4.5), -15.0, 1.6, 8.0)
@@ -572,7 +588,7 @@ func _engineering() -> void:
 	_interact(Vector3(0.95, 1.1, -3.85), "Inspect switchboard DB-1 / DB-2", "inspect_switchboard", 0.35)
 	_interact(Vector3(-0.85, 1.05, -3.7), "Work lamp", "work_lamp", 0.25)
 	_interact(PIT + Vector3(0, 0.3, 0), "Inspect battery bank (deck hatch open)", "inspect_pump", 0.35)
-	_interact(Vector3(-0.72, 0.9, -4.88), "Inspect CO2 scrubber", "inspect_scrubber", 0.3)
+	_interact(Vector3(-0.72, 0.9, -4.88), "CO2 scrubber: inspect", "panel:scrubber", 0.3)
 	_sound("interior/machinery_loop", PIT + Vector3(0, -0.2, 0), -4.0, 2.5, 12.0)
 	_sound("interior/pump_loop", Vector3(-0.8, 0.8, -4.88), -9.0, 2.0, 9.0)
 	_sound("interior/vent_loop", Vector3(0.4, 2.1, -4.0), -14.0, 1.6, 8.0)
@@ -581,6 +597,18 @@ func _engineering() -> void:
 # --- lived in (VP004) -------------------------------------------------------------------
 # One person has lived and worked here for months: their things, a little
 # untidy, and the small motion of air and objects (AmbientMotion).
+
+## Operation 001: the operating manual, a fat binder on the ROV desk.
+func _manual_binder(at: Vector3) -> void:
+	var k := MeshKit.new()
+	k.box(at + Vector3(0, 0.035, 0), Vector3(0.24, 0.07, 0.31), "plastic", Color(0.1, 0.22, 0.4), 0.006, Basis(Vector3.UP, 0.25))
+	k.box(at + Vector3(0.006, 0.035, 0.0), Vector3(0.235, 0.055, 0.3), "paper", Color(0.93, 0.92, 0.86), 0.002, Basis(Vector3.UP, 0.25))
+	_mesh(self, k.build(), Vector3.ZERO, LAYER_INT)
+	var lb := _sign(self, "OPERATING\nMANUAL", at + Vector3(0, 0.072, 0), 0.0, 26, Color(0.95, 0.95, 0.9))
+	if lb:
+		lb.rotation = Vector3(-PI * 0.5, 0.25, 0)
+	_interact(at + Vector3(0, 0.05, 0), "Operating manual", "manual", 0.2)
+
 
 func _pendulum(parent: Node3D, kind: String, pivot: Vector3, len_m: float, yaw: float, react := 1.0) -> Node3D:
 	var n := _prop(parent, kind, pivot, rad_to_deg(yaw))
@@ -689,7 +717,11 @@ func _trunk() -> void:
 	var xc := (x0 + x1) * 0.5
 	var c := Color(0.62, 0.64, 0.62)
 	var k := MeshKit.new()
-	k.box(Vector3(xc, -0.03, zc), Vector3(x1 - x0, 0.06, 0.94), "metal", Color(0.42, 0.44, 0.42), 0.004)
+	# floor plate only between the hull deck and the porch deck, 2 mm lower:
+	# it used to overlap both at exactly y = 0 (coplanar, flickering)
+	var fx0 := sqrt(R * R - AXIS * AXIS) - 0.01
+	var fx1 := BAY_C.x - BAY_R + 0.01
+	k.box(Vector3((fx0 + fx1) * 0.5, -0.032, zc), Vector3(fx1 - fx0, 0.06, 0.94), "metal", Color(0.42, 0.44, 0.42), 0.004)
 	k.box(Vector3(xc, -0.12, zc), Vector3(x1 - x0, 0.08, 1.14), "paint", c, 0.01)
 	for s in [-1.0, 1.0]:
 		k.box(Vector3(xc, 0.98, zc + s * 0.52), Vector3(x1 - x0, 2.08, 0.1), "paint", c, 0.02)
@@ -862,8 +894,8 @@ func _wet_porch() -> void:
 	_wall_ring(BAY_C, BAY_R, BAY_H, [PI], 0.47)
 	volumes.append({"a": BAY_C, "b": BAY_C + Vector3(0, BAY_H, 0), "r": BAY_R + 0.1})
 	_interact(BAY_C + Vector3(cos(PI - 0.8), 0, sin(PI - 0.8)) * 1.25 + Vector3(0, 1.1, 0), "ROV winch: launch / recover", "winch", 0.35)
-	_interact(BAY_C + Vector3(-0.3, 0.6, 0.0), "Inspect ROV TETHYS", "inspect_rov", 0.5)
-	_interact(BAY_C + Vector3(BAY_R - 0.2, 1.0, 0.0), "Diver hatch: pressure test", "airlock_cycle", 0.4)
+	_interact(BAY_C + Vector3(-0.3, 0.6, 0.0), "ROV and winch: inspect", "panel:rov", 0.5)
+	_interact(BAY_C + Vector3(BAY_R - 0.2, 1.0, 0.0), "Diver hatch: suit up and dive (100 m site)", "airlock_cycle", 0.4)
 	_sound("exterior/rov_loop", BAY_C + Vector3(0, 0.5, 0), -19.0, 1.2, 6.0)
 	_sound("interior/pump_loop", BAY_C + Vector3(0, -0.5, 0), -16.0, 1.5, 6.0)
 	_sound("interior/vent_loop", BAY_C + Vector3(0, 2.3, 0), -17.0, 1.5, 6.0)
@@ -1012,3 +1044,54 @@ func _flood(parent: Node3D, pos: Vector3, target: Vector3, shadow: bool, rng: fl
 	l.light_specular = 0.4
 	l.light_cull_mask = LAYER_EXT
 	flood_lights.append(l)
+
+
+# --- Operation 001: keeping the ROV and the diver outside the rig ---------------------
+
+## Push a sphere (centre p, radius rad) out of the rig's exterior: pressure
+## hull and viewport (capsule), wet porch (cylinder down to its floor), the
+## frame under the hull and the landing legs. Coarse on purpose.
+static func push_out(p: Vector3, rad: float) -> Vector3:
+	for _i in 2:
+		# hull capsule
+		var a := Vector3(0, AXIS, AFT_Z)
+		var b := Vector3(0, AXIS, BOW_Z)
+		var t := clampf((p.z - a.z) / (b.z - a.z), 0.0, 1.0)
+		var c := a.lerp(b, t)
+		var r := R_OUT + 0.3 + rad
+		if p.distance_to(c) < r:
+			p = c + (p - c).normalized() * r
+		# wet porch
+		var h := Vector2(p.x - BAY_C.x, p.z - BAY_C.z)
+		var br := BAY_R + 0.2 + rad
+		var bottom := -0.95 - rad
+		if h.length() < br and p.y > bottom and p.y < BAY_H + 0.6 + rad:
+			var radial := br - h.length()
+			var down := p.y - bottom
+			if down < radial:
+				p.y = bottom
+			else:
+				h = h.normalized() * br if h.length() > 0.001 else Vector2(br, 0)
+				p.x = BAY_C.x + h.x
+				p.z = BAY_C.z + h.y
+		# frame and skid under the hull
+		var lo := Vector3(-2.9 - rad, -1.05 - rad, AFT_Z - 0.9 - rad)
+		var hi := Vector3(2.9 + rad, AXIS, BOW_Z + 0.6 + rad)
+		if p.x > lo.x and p.x < hi.x and p.y > lo.y and p.y < hi.y and p.z > lo.z and p.z < hi.z:
+			var pushes := [p.y - lo.y, hi.x - p.x, p.x - lo.x, hi.z - p.z, p.z - lo.z]
+			var m: float = pushes.min()
+			match pushes.find(m):
+				0: p.y = lo.y
+				1: p.x = hi.x
+				2: p.x = lo.x
+				3: p.z = hi.z
+				4: p.z = lo.z
+		# landing legs
+		for z in [-4.6, 4.6]:
+			for s in [-1.0, 1.0]:
+				var lg := Vector2(p.x - s * 2.75, p.z - z)
+				if lg.length() < 0.35 + rad and p.y < 0.0:
+					lg = lg.normalized() * (0.35 + rad) if lg.length() > 0.001 else Vector2(0.35 + rad, 0)
+					p.x = s * 2.75 + lg.x
+					p.z = z + lg.y
+	return p

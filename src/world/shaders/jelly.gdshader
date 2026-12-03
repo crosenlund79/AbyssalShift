@@ -2,6 +2,7 @@
 // (bell pulse, translucent glow), 2 silhouette (slow body wave, near black).
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled, specular_schlick_ggx;
+#include "res://src/world/shaders/bio.gdshaderinc"
 
 uniform int mode = 0;
 uniform float length_m = 0.3;
@@ -56,4 +57,5 @@ void fragment() {
 		ROUGHNESS = 0.6;
 		SPECULAR = 0.25;
 	}
+	EMISSION += bio_emission((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, NORMAL, VIEW);
 }

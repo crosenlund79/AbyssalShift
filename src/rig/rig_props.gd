@@ -946,7 +946,7 @@ static func _rov(k: MeshKit, d: Array) -> void:
 	k.torus(Vector3(0, 1.1, 0), Vector3(1, 0, 0), 0.05, 0.012, "metal", STEEL, 16, 8)
 	text(d, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.76, 0.5405)), "TETHYS", 160, Color(0.08, 0.08, 0.08))
 	text(d, Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.76, -0.5405)), "TETHYS", 160, Color(0.08, 0.08, 0.08))
-	text(d, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.8305, 0.82, 0.0)), "ROV-1  ·  3000 M", 60, Color(0.08, 0.08, 0.08))
+	text(d, Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.8305, 0.82, 0.0)), "ROV-1  ·  6500 M", 60, Color(0.08, 0.08, 0.08))
 	# thrusters: 4 vectored horizontal (ducts at the corners) + 2 vertical
 	for p in [Vector3(-0.62, 0.3, -0.36), Vector3(-0.62, 0.3, 0.36), Vector3(0.62, 0.3, -0.36), Vector3(0.62, 0.3, 0.36)]:
 		var dir := Vector3(signf(p.x) * 0.7, 0, signf(p.z) * 0.7).normalized()

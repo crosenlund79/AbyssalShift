@@ -1,6 +1,6 @@
 name: Windows build
 
-# Builds the portable Windows x64 prototype (VP004 "Make the Rig Feel Lived In") and uploads it as a downloadable
+# Builds the portable Windows x64 prototype (Operation 001 "First Research Shift") and uploads it as a downloadable
 # artifact (extract and run AbyssalShift.exe; no Godot install needed).
 # Adapted from VoxelRacing's Windows build workflow.
 on:
@@ -32,7 +32,7 @@ jobs:
           set -euo pipefail
           version=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
           short=$(echo "${GITHUB_SHA}" | cut -c1-7)
-          echo "artifact=AbyssalShift_VP004_Windows_x64_v${version}_${short}" >> "$GITHUB_OUTPUT"
+          echo "artifact=AbyssalShift_OP001_Windows_x64_v${version}_${short}" >> "$GITHUB_OUTPUT"
 
       - name: Cache Godot and export templates
         id: cache-godot
@@ -76,6 +76,7 @@ jobs:
           ~/godot/godot --headless --path . --export-release "Windows x64" "$out/AbyssalShift.exe"
           test -s "$out/AbyssalShift.exe"
           mkdir -p "$out/custom/graphics" "$out/custom/audio"
+          cp config/operation.cfg "$out/operation.cfg"
           sed -e "s/{COMMIT}/${GITHUB_SHA}/g" tools/windows/README.txt > "$out/README.txt"
           ls -la "$out"
 

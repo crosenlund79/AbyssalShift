@@ -4,6 +4,7 @@
 // texture without textures.
 shader_type spatial;
 render_mode depth_draw_opaque, cull_back, specular_schlick_ggx;
+#include "res://src/world/shaders/bio.gdshaderinc"
 
 uniform float detail = 1.0;
 uniform float fouling = 0.0;      // exterior: sediment dusting on top faces
@@ -115,4 +116,5 @@ void fragment() {
 	METALLIC = metal;
 	SPECULAR = spec;
 	EMISSION = em;
+	EMISSION += bio_emission((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, NORMAL, VIEW);
 }

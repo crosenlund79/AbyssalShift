@@ -61,6 +61,8 @@ func _bar(r: Rect2, v: float, c: Color) -> void:
 
 
 func _clock() -> String:
+	if RigData.clock_text != "":
+		return RigData.clock_text
 	var s := int(RigData.clock)
 	return "%02d:%02d:%02d" % [(s / 3600 + 6) % 24, (s / 60) % 60, s % 60]
 
@@ -125,10 +127,10 @@ func _sonar() -> void:
 
 
 func _rov() -> void:
-	_header("ROV-1 TETHYS  TELEMETRY", "DOCKED" if not RigData.rov_deployed else "IN WATER")
+	_header("ROV-1 TETHYS  TELEMETRY", RigData.rov_state)
 	var y := 40.0
-	_txt(Vector2(10, y), "DEPTH   %8.1f M" % (RigData.depth + (6.0 if RigData.rov_deployed else 1.2)), 14)
-	_txt(Vector2(10, y + 20), "HEADING      %03d" % int(fposmod(RigData.heading + sin(t * 0.1) * 4.0, 360.0)), 14)
+	_txt(Vector2(10, y), "DEPTH   %8.1f M" % RigData.rov_depth, 14)
+	_txt(Vector2(10, y + 20), "HEADING      %03d" % int(RigData.rov_heading if RigData.rov_deployed else fposmod(RigData.heading + sin(t * 0.1) * 4.0, 360.0)), 14)
 	_txt(Vector2(10, y + 40), "TETHER OUT %5.1f M" % RigData.tether_out, 14)
 	_txt(Vector2(10, y + 60), "HPU     %5.0f BAR" % (180.0 + sin(t) * 2.0 if RigData.power > 0.5 else 0.0), 14)
 	_txt(Vector2(10, y + 80), "BUS      %5.1f V" % (RigData.power * 300.0 + sin(t * 3.0)), 14)
@@ -190,6 +192,9 @@ func _comms() -> void:
 
 
 func _diag() -> void:
+	if not RigData.systems_rows.is_empty():
+		_systems()
+		return
 	_header("RIG SYSTEMS", _clock())
 	var p := RigData.power
 	var rows := [
@@ -212,6 +217,35 @@ func _diag() -> void:
 	if p <= 0.5 and fmod(t, 1.0) > 0.5:
 		ac = ac * Color(1, 1, 1, 0.4)
 	_txt(Vector2(10, size.y - 12), alarm, 13, ac)
+
+
+## Operation 001: the real shift state - power, CO2, equipment wear / tear.
+func _systems() -> void:
+	_header("RIG SYSTEMS  DAY %d" % RigData.day, _clock())
+	var p := RigData.power
+	var warn := Color(1.0, 0.7, 0.25)
+	var bad := Color(1.0, 0.35, 0.2)
+	var y := 42
+	_txt(Vector2(10, y), "PRIMARY BUS", 13)
+	_txt(Vector2(150, y), "ONLINE" if p > 0.5 else "LOST", 13, accent if p > 0.5 else bad)
+	y += 20
+	_txt(Vector2(10, y), "SUPPLEMENTAL", 13)
+	_txt(Vector2(150, y), RigData.supply_text, 13, bad if RigData.supply_text.begins_with("OFF") else accent)
+	y += 20
+	_txt(Vector2(10, y), "RESERVES", 13)
+	_bar(Rect2(150, y - 10, 120, 9), RigData.reserves / 100.0, accent)
+	_txt(Vector2(290, y), "CO2 %d PPM" % int(RigData.co2), 13, accent if RigData.co2 < 2500.0 else bad)
+	y += 26
+	_txt(Vector2(10, y), "EQUIPMENT", 12, accent * Color(1, 1, 1, 0.7))
+	_txt(Vector2(size.x - 150, y), "WEAR    TEAR", 12, accent * Color(1, 1, 1, 0.7))
+	for r in RigData.systems_rows:
+		y += 20
+		var c: Color = [accent, warn, bad, bad][int(r[3])]
+		if int(r[3]) == 3 and fmod(t, 1.0) > 0.5:
+			c = c * Color(1, 1, 1, 0.4)
+		_txt(Vector2(10, y), String(r[0]).left(22), 13, c)
+		_bar(Rect2(size.x - 150, y - 10, 50, 8), float(r[1]) / 100.0, c)
+		_bar(Rect2(size.x - 80, y - 10, 50, 8), float(r[2]) / 100.0, accent * Color(0.8, 0.8, 0.8))
 
 
 func _nav() -> void:

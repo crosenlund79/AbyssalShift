@@ -13,6 +13,10 @@ uniform float refraction = 0.018;
 uniform float base_alpha = 0.12;
 uniform float fresnel_alpha = 0.5;
 uniform float edge = 0.0;          // 1 = the cut edge of the laminate
+// Operation 001: the biosignature overlay lives in the glass (seen from inside)
+global uniform float bio_overlay;
+global uniform float bio_glass;    // activation shimmer 1 -> 0
+global uniform vec4 bio_dome;
 
 varying vec3 v_obj;
 
@@ -36,6 +40,16 @@ void fragment() {
 	vec3 c = behind * path_tint * (0.86 - 0.12 * (1.0 - nv));
 	if (edge > 0.5) {
 		c = c * tint * (0.45 + 0.1 * band);
+	}
+	// overlay: a sweeping scan shimmer on activation, then a faint holographic
+	// grid at the rim of the glass while it runs (only from inside the dome)
+	if (edge < 0.5 && length(CAMERA_POSITION_WORLD - bio_dome.xyz) < bio_dome.w && (bio_overlay > 0.0 || bio_glass > 0.0)) {
+		float scan = 0.5 + 0.5 * sin(v_obj.y * 90.0 - TIME * 9.0);
+		float sweep = smoothstep(0.0, 0.15, 1.0 - abs(fract(v_obj.y * 0.6 - TIME * 0.9) - 0.5) * 2.0);
+		float grid = step(0.94, fract(v_obj.x * 14.0)) + step(0.94, fract(v_obj.y * 14.0));
+		float rim = smoothstep(0.55, 0.95, 1.0 - nv);
+		vec3 holo = vec3(0.25, 0.85, 0.95);
+		c += holo * (bio_glass * (0.18 + 0.25 * scan + 0.5 * sweep) + bio_overlay * (0.025 * scan + 0.05 * grid * rim));
 	}
 	ALBEDO = vec3(0.0);
 	EMISSION = c;

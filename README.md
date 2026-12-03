@@ -1,56 +1,92 @@
 # Abyssal Shift
 
-**Visual Prototype 004 — "Make the Rig Feel Lived In".** MRV-1 *Haldane* is a
-compact, mobile deep-sea research rig. You are its only inhabitant and
-operator: you live in it, run its laboratory and its ROV, keep its machinery
-alive, and the rig is lowered to ever more hostile sites. Reality first,
-mystery second; horror through vulnerability, never monsters.
+**Operation 001 — "First Research Shift".** MRV-1 *Haldane* is a compact,
+mobile deep-sea research rig. You are its only inhabitant and operator: you
+live in it, run its laboratory and its ROV, keep its machinery alive, and the
+rig is lowered to ever more hostile sites. Reality first, mystery second;
+horror through vulnerability, never monsters.
 
-VP004 makes the compact VP003 rig somebody's home: a knitted throw, a mug
-and a sightings log at the bow viewport, charms on a cord across the window,
-a toy rabbit on the bunk, slippers, fairy lights, a hoodie on a hook, a clip
-fan that sways the hanging pothos and the charms, a ship's clock, a cassette
-player with a hand-labelled tape (E to play), sticky notes, a tool left out.
-Outside, the 100 m shelf gains cold-water coral, sea pens, rays, more
-schools, drifting kelp and a passing whale; 1,500 m gains glass sponges,
-bamboo coral, sea lilies, grenadiers and a slow sixgill shark; the trench
-stays almost empty.
+Operation 001 turns the visual prototypes into a first playable research
+shift:
 
-VP003 compressed the VP002 rig into **one 3.0 m pressure hull**, 11 m long,
-with no corridors and a **thick, bolted spherical viewport** in the bow.
+- **A shift with a clock.** Main menu (New Shift at a chosen site, Continue,
+  Quit), game time at 1:10 on the onboard clocks, one autosave (with a
+  warning before a new shift overwrites it), an operating manual, a systems
+  overview (Tab) and inspection panels for each piece of equipment.
+- **Three sites:** A — continental shelf, 100 m; B — deep ocean, 1,500 m;
+  C — abyssal plain, 5,940 m, with manganese nodules and a trench edge to
+  starboard.
+- **Power you depend on.** Primary, supplemental and emergency reserves. At
+  100 m a solar platform feeds the rig; at B and C a seabed heat exchanger
+  sits over a dim hydrothermal fracture with a thermal feed tether. A
+  playtest switch on the power panel disconnects supplemental power.
+- **Wear and tear.** Equipment wears while it runs; service it, or order a
+  replacement and wait for the delivery. The CO2 scrubber keeps the air
+  breathable.
+- **ROV operations.** Launch the ROV from the pilot station, fly it on its
+  full-screen camera feed (lights, zoom), take samples with the manipulator,
+  and bring it home. 150 m of tether, 6,500 m depth rating. The tether is an
+  approximation: every few seconds the rig checks the terrain under it, rock
+  records a snag point, and descending past a snag raises the risk — warning,
+  damage, then the tether parts and the vehicle is lost (a free replacement
+  is delivered). Backing up to a snag clears it. The cable is drawn as a
+  sagging curve through its snag points.
+- **Diving** at the 100 m site, from the diver hatch on the wet porch.
+- **Research journal** (J): 16 species across the three sites, documented
+  (Q) from the dome seat, through the ROV camera or while diving. Each
+  sighting saves a real photograph; returned samples go to the sample log.
+- **Biosignature overlay** (H, seated at the dome): a shimmer, then a
+  holographic thermal highlight of living things — only through the dome
+  glass. About 90 s of reserve, recharging only on supplemental power.
+- **Wildlife that notices you.** Fish shy away from floodlights, movement
+  and noise and come closer when the rig is quiet; density, encounters and
+  activity are configurable per site.
+- **Silent running** (Z): floodlights off, red interior light, quieter
+  machinery. Animals approach.
+- **EMMA**, the rig's assistant: event-driven announcements assembled from
+  103 prerecorded fragments (`docs/EMMA_VOCABULARY.md`) with priorities and
+  cooldowns, greetings on start and resume, and on the low-power circuit a
+  spoken "AI assistant offline." every five minutes. Conventional alarms are
+  independent of her. **No voice has been recorded yet** — each line appears
+  as a subtitle until approved recordings are dropped in.
 
-This is a visual and atmospheric prototype. Assignments, progression,
-relocation, construction, ROV piloting, survival needs, combat and story are
-deliberately not implemented. Earlier prototypes are preserved at commits
-`bb9db24` (VP001), `2b9bacb` (VP002) and `0c22ab9` (VP003), each with its
-Windows build.
+Tuning values live in `config/operation.cfg` (next to the exe in a build).
+Economy, weather, topside communications, survival needs, relocation and
+modules are deliberately not implemented. Earlier prototypes are preserved
+at commits `bb9db24` (VP001), `2b9bacb` (VP002), `0c22ab9` (VP003) and
+`7185042` (VP004), each with its Windows build.
 
 <p align="center">
-<img src="docs/screenshots/vp004/14_quarters_bunny.jpg" width="49%" alt="The bunk with the toy rabbit, slippers and crates">
-<img src="docs/screenshots/vp004/18_dome_couch.jpg" width="49%" alt="The couch at the bow viewport with throw, mug and thermos">
-<img src="docs/screenshots/vp004/17_tape_deck.jpg" width="49%" alt="Cassette player and the hanging pothos">
-<img src="docs/screenshots/vp004/20_dome_A_continental_shelf.jpg" width="49%" alt="The bow viewport at 100 m">
+<img src="docs/screenshots/op001/43_rov_pilot_feed_B.jpg" width="49%" alt="The ROV camera feed at 1,500 m">
+<img src="docs/screenshots/op001/45c_dome_overlay_online_B.jpg" width="49%" alt="The biosignature overlay through the dome">
+<img src="docs/screenshots/op001/48b_diving_A.jpg" width="49%" alt="Diving at the 100 m site">
+<img src="docs/screenshots/op001/49a_trench_edge_C.jpg" width="49%" alt="The trench edge at the abyssal site">
 </p>
 
-All screenshots: `docs/screenshots/vp004/` (earlier: `vp003/`) (software-rendered; colours, fog
-and shadows will differ somewhat on a real GPU).
+All screenshots: `docs/screenshots/op001/` (earlier: `vp004/`, `vp003/`)
+(software-rendered; colours, fog and shadows will differ somewhat on a real
+GPU).
 
 ## Play
 
 Download the Windows x64 build from the latest **Windows build** run in the
-Actions tab (artifact `AbyssalShift_VP004_Windows_x64_v<version>_<commit>`),
+Actions tab (artifact `AbyssalShift_OP001_Windows_x64_v<version>_<commit>`),
 extract it and run `AbyssalShift.exe`. Click into the window to capture the
 mouse.
 
 | Key | |
 |---|---|
 | WASD, mouse | move, look (Shift: brisk walk) |
-| E | interact, sit at the bow viewport, stand up, play / stop the cassette |
+| E | interact, sit at the bow viewport, stand up |
 | F | handheld torch |
+| Tab / J | systems overview (T: wait 6 hours) / research journal |
+| Q | document an organism (dome seat, ROV camera, diving) |
+| H / Z | biosignature overlay (dome seat) / silent running |
 | L / B / N | exterior floodlights / blackout demonstration / interior lights |
-| 1 / 2 / 3 | depth: continental shelf 100 m / deep ocean 1,500 m / Challenger Deep 10,935 m (also the selector on the systems console) |
 | C | exterior inspection camera (WASD, Space/Ctrl, Shift fast, R lamp, C return) |
-| F1 / F12 / Esc | key help / screenshot / release the mouse |
+| ROV | WASD, Space/Ctrl, mouse; F lights, G manipulator, R recall, + / − zoom, E leave |
+| Diving | WASD where you look, Space/Ctrl; F suit lamp; E at the hatch to lock in |
+| F1 / F12 / Esc | key help / screenshot / pause menu |
 
 ## The rig
 
@@ -86,13 +122,13 @@ pan-tilt floodlights, a bow sonar under the viewport, the escape trunk, a
 comms mast, and **four standardised module bays** (sampler and auxiliary
 battery fitted, two free) for future replacement / upgrade modules.
 
-## Three depths
+## Three sites
 
-| | A — Continental shelf, 100 m | B — Deep ocean, 1,500 m | C — Challenger Deep, 10,935 m |
+| | A — Continental shelf, 100 m | B — Deep ocean, 1,500 m | C — Abyssal plain, 5,940 m |
 |---|---|---|---|
 | Light | filtered daylight from above, caustics on the sand, teal water | none but the rig's | absolute darkness, rare bioluminescence |
-| Terrain | rippled sand, low rocky reef | sediment plain falling into a trench | pale ooze between trench walls that climb out of the light |
-| Life | herring and saithe schools, cod, redfish, rays, jellyfish, drifting kelp; cold-water coral, sea pens, sponges, anemones, brittle stars; a passing whale | small schools, grenadiers, glowing jellyfish; glass sponges, bamboo coral, sea lilies, sea pens; a slow sixgill shark | amphipod swarms, hadal snailfish, holothurians, xenophyophores |
+| Terrain | rippled sand, low rocky reef | sediment plain falling into a trench | pale ooze strewn with manganese nodules; a trench edge falls away to starboard |
+| Life | herring and saithe schools, cod, redfish, rays, jellyfish, drifting kelp; cold-water coral, sea pens, sponges, anemones, brittle stars; a passing whale | small schools, grenadiers, glowing jellyfish; glass sponges, bamboo coral, sea lilies, sea pens; a slow sixgill shark | amphipod swarms, snailfish, sea pigs, xenophyophores, drifting Atolla |
 | Unknown | large shapes passing in the haze | silhouettes beyond the lights | flashes in the dark; something knocking, far off |
 | Sound | reef crackle, a distant ship, whale song, quiet hull | VP001 soundscape | deep hull resonance, frequent settling ticks, muffled ocean, degraded acoustic radio link |
 
@@ -101,6 +137,20 @@ battery fitted, two free) for future replacement / upgrade modules.
 Godot **4.7.2**, Forward+. Everything is generated from code at start-up
 (about 3 s); the only packaged assets are sounds.
 
+- **Operation 001** (`src/game/`): `Operation` owns the shift (state,
+  rules, input for panels and modes, save / load) and wires the pure-data
+  models: `GameClock`, `GameConfig` (`config/operation.cfg`), `SaveGame`,
+  `PowerSystem`, `Equipment` (wear / tear / service / deliveries),
+  `TetherModel` (snag points and risk), `Journal` (species catalogue,
+  sightings, samples) and `Emma` (templates, priority queue, cooldowns,
+  fragment playback through `AssetResolver`). `src/player/rov_pilot.gd` flies
+  the ROV (state machine, autopilot recovery along the snag route, drawn
+  cable); `src/player/diver.gd` swims. `src/world/power_site.gd` builds the
+  solar platform, heat exchanger, feed tether and fracture;
+  `src/world/shaders/bio.gdshaderinc` adds the overlay's thermal emission to
+  every organism shader, clipped to rays that leave through the dome glass.
+  `src/ui/main_menu.gd`, `info_panel.gd` and `manual_text.gd` are the menu,
+  the panels and the manual.
 - **New: conventional procedural modelling** (`src/render/mesh_kit.gd`):
   bevelled boxes with true rounded edges, lathed parts, chamfered cylinders,
   swept tubes and sagging cables, screw / bolt heads, hinges, knobs, toggles,
@@ -145,7 +195,7 @@ Godot **4.7.2**, Forward+. Everything is generated from code at start-up
 
 ElevenLabs recordings made for this prototype (`tools/elevenlabs_generate.py`,
 usage in `tools/elevenlabs_usage.log`): 62 for VP001 (2,872 credits) and 22
-for VP002 (1,078 credits); VP003 and VP004 reuse them and generated none: reef, distant ship, whale song, fish school, hadal
+for VP002 (1,078 credits); VP003, VP004 and Operation 001 reuse them and generated none (EMMA's voice awaits approval): reef, distant ship, whale song, fish school, hadal
 hull resonance and settling ticks, distant knocks, sediment against the hull,
 centrifuge, espresso machine, ROV servo and thrusters. The cassette music
 (`assets/audio/interior/template_tape_loop_1.ogg`) is synthesized for VP004
@@ -154,12 +204,16 @@ centrifuge, espresso machine, ROV servo and thrusters. The cassette music
 
 ## Verification
 
-`godot --path . -- --smoke` builds the rig, checks interaction points,
-lights, displays, the viewport seat, every sound, the custom-audio override contract, the FPS
-controls (real input events), floodlights, blackout and restore, seating, the
-inspection camera, the ROV, all three depth scenarios and the ocean events,
-and (VP004) the fan and its blackout coast-down, moving charms, plant, clock,
-the cassette and its reels, and the life and large visitor at each depth.
-`-- --shots=<dir>` renders the screenshot tour.
+`godot --path . -- --smoke` builds the rig and runs every check: headless
+logic checks for Operation 001 (`src/game/logic_checks.gd`: clock, config,
+power, equipment, saves, tether, journal, EMMA templates and queue), the
+menu / shift / save / power / wear / delivery flow, ROV launch, driving,
+contact, samples, documenting, snags and tether warnings, recovery, loss and
+replacement, diving at 100 m, the overlay (seated only, drain, no recharge
+without supplemental power), EMMA's offline reminder and interrupting
+alarms, silent running and wildlife reaction, plus the earlier interaction,
+lighting, display, sound, override, control and scenario checks.
+`-- --shots=<dir>` renders the screenshot tour (`--only=4` for the
+Operation 001 shots).
 
 Development rules: `CLAUDE.md`, `docs/GODOT_CLAUDE_GUIDELINES.md`.

@@ -16,6 +16,16 @@ var _jellies: Array = []
 var _swarms: Array = []
 var _snow: GPUParticles3D
 var _kelp: Array = []
+var _tag := ""               ## Operation 001: journal species id for what is being created
+# Operation 001 reactions: set by Operation every frame
+var calm := 0.0              ## 0 normal .. 1 silent running (animals come closer)
+var floods := true           ## the rig's floodlights are on (shy animals hold back)
+var disturbers: Array[Vector3] = []   ## ROV / diver: nearby animals move away
+var lure := Vector3.INF      ## ROV lights close to the bottom: scavengers gather
+var _density := 1.0
+var _activity := 1.0
+var _encounters := 1.0
+const APPROACH := Vector3(0.0, 1.8, 14.5)   ## in front of the dome
 var _visitor := {}          ## the depth's one large, recognisable animal on rare passes
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -26,31 +36,49 @@ func build(p_seabed: Seabed, p_volumes: Array, p_scenario: int = Scenario.DEEP) 
 	volumes = p_volumes
 	scenario = p_scenario
 	_rng.seed = 2024 + scenario
+	var key: String = Scenario.get_data(scenario).key
+	_density = GameConfig.wildlife(key, "density")
+	_activity = GameConfig.wildlife(key, "activity")
+	_encounters = GameConfig.wildlife(key, "encounters")
 	match scenario:
 		Scenario.SHELF:
 			# herring, saithe in the floodlit water off the bow, cod and
 			# redfish near the bottom, skates on the mud, drifting kelp torn
 			# loose in a storm, and now and then a minke whale
+			_tag = "herring"
 			_make_schools(_fish_mesh(0.3, Color(0.7, 0.74, 0.76), Color(0.92, 0.92, 0.88)), 9, 24, 3.5, 7.0, [Vector3(0.0, 2.0, 11.0), Vector3(-10.0, 1.5, 17.0), Vector3(9.0, 0.5, 19.0), Vector3(-13.0, 0.0, -10.0), Vector3(3.0, -1.0, 25.0), Vector3(13.0, 2.5, 6.0), Vector3(-14.0, 3.0, 4.0), Vector3(0.0, 5.0, 15.0), Vector3(-5.0, 3.5, 22.0)])
+			_tag = "saithe"
 			_make_schools(_fish_mesh(0.55, Color(0.3, 0.36, 0.34), Color(0.7, 0.72, 0.68)), 3, 9, 5.0, 5.0, [Vector3(6.0, 1.0, 13.0), Vector3(-8.0, 0.5, 11.0), Vector3(2.0, 0.0, 20.0)])
+			_tag = "cod"
 			_solo(_fish_mesh(0.95, Color(0.42, 0.36, 0.28), Color(0.62, 0.55, 0.45)), 0.95, 5, 2.5, 0.6)
+			_tag = ""
 			_solo(_fish_mesh(0.45, Color(0.75, 0.55, 0.2), Color(0.9, 0.8, 0.55)), 0.45, 7, 6.0, 1.5)
+			_tag = "thornback_ray"
 			_solo(_ray_mesh(), 1.5, 3, 1.8, 0.12, 3, 0.07)
+			_tag = "lions_mane"
 			_jellyfish(3, false)
+			_tag = ""
 			_drift_kelp(9)
 			_make_visitor(_whale_mesh(), "whale", 8.0, 4, 0.9, 0.5, 1.6, Vector2(16.0, 30.0), Vector2(3.0, 8.0), 12.0, Vector2(60.0, 120.0))
 		Scenario.DEEP:
 			# a few lanternfish in the light, rattails hanging head-down over
 			# the ooze, glowing jellies, and rarely a sixgill shark
+			_tag = ""
 			_make_schools(_fish_mesh(0.28, Color(0.62, 0.64, 0.66), Color(0.85, 0.85, 0.82)), 3, 14, 4.0, 7.0, [Vector3(1.0, 1.5, 12.0), Vector3(-10.0, 1.5, 17.0), Vector3(9.0, 0.5, 19.0)])
+			_tag = "grenadier"
 			_solo(_grenadier_mesh(), 0.62, 8, 3.0, 0.45, 0, 0.62 * 0.09, 0.45)
+			_tag = "atolla"
 			_jellyfish(9, true)
 			_make_visitor(_sixgill_mesh(), "shark", 3.9, 0, 1.3, 0.16, 0.75, Vector2(7.0, 13.0), Vector2(0.8, 2.2), 25.0, Vector2(70.0, 140.0), 0.25)
-		Scenario.HADAL:
+		Scenario.ABYSSAL:
 			# the trench stays nearly empty: scavengers and snailfish only
+			_tag = "amphipod"
 			_amphipods()
+			_tag = "snailfish"
 			_solo(_snailfish_mesh(), 0.28, 8, 2.0, 0.25)
+			_tag = "atolla"
 			_jellyfish(2, true)
+	_tag = ""
 	_marine_snow()
 
 
@@ -76,6 +104,7 @@ func _fish_mesh(len_m: float, c: Color, belly: Color) -> ArrayMesh:
 
 
 func _make_schools(small: ArrayMesh, n_schools: int, per: int, spread: float, beat: float, centers: Array = []) -> void:
+	n_schools = _scaled(n_schools)
 	for s in small.get_surface_count():
 		small.surface_set_material(s, _creature_mat(0, 0.28, beat + 2.0, 0.035))
 	if centers.is_empty():
@@ -90,25 +119,28 @@ func _make_schools(small: ArrayMesh, n_schools: int, per: int, spread: float, be
 		mmi.multimesh = mm
 		mmi.layers = Station.LAYER_EXT
 		mmi.custom_aabb = AABB(Vector3(-40, -20, -40), Vector3(80, 40, 80))
+		mmi.set_instance_shader_parameter("bio", 0.8)
 		add_child(mmi)
 		var offs := []
 		for i in per:
 			offs.append(Vector3(_rng.randf_range(-1.0, 1.0) * spread * 0.4, _rng.randf_range(-0.6, 0.6), _rng.randf_range(-1.0, 1.0) * spread * 0.4))
-		_schools.append({"mm": mm, "c": c, "r": _rng.randf_range(4.0, 7.0), "w": _rng.randf_range(0.08, 0.14) * (1 if _rng.randf() < 0.5 else -1), "ph": _rng.randf() * TAU, "o": offs})
+		_schools.append({"mm": mm, "c": c, "r": _rng.randf_range(4.0, 7.0), "w": _rng.randf_range(0.08, 0.14) * (1 if _rng.randf() < 0.5 else -1), "ph": _rng.randf() * TAU, "o": offs, "sp": _tag, "cur": c})
 
 
 
 ## Solitary fish cruising slow loops just above the bottom.
 func _solo(big: ArrayMesh, len_m: float, count: int, beat: float, above: float, mode: int = 0, amt: float = -1.0, pitch: float = 0.0) -> void:
+	count = _scaled(count)
 	for s in big.get_surface_count():
 		big.surface_set_material(s, _creature_mat(mode, len_m, beat, len_m * 0.11 if amt < 0.0 else amt))
 	for i in count:
 		var mi := MeshInstance3D.new()
 		mi.mesh = big
 		mi.layers = Station.LAYER_EXT
+		mi.set_instance_shader_parameter("bio", 0.85)
 		add_child(mi)
 		var a := _rng.randf() * TAU
-		_solos.append({"n": mi, "c": Vector3(cos(a) * _rng.randf_range(8, 30), 0, sin(a) * _rng.randf_range(8, 30) + 8.0), "r": _rng.randf_range(5, 12), "w": _rng.randf_range(0.03, 0.06) * (2.0 if len_m < 0.5 else 1.0), "ph": _rng.randf() * TAU, "above": above, "pitch": pitch})
+		_solos.append({"n": mi, "c": Vector3(cos(a) * _rng.randf_range(8, 30), 0, sin(a) * _rng.randf_range(8, 30) + 8.0), "r": _rng.randf_range(5, 12), "w": _rng.randf_range(0.03, 0.06) * (2.0 if len_m < 0.5 else 1.0), "ph": _rng.randf() * TAU, "above": above, "pitch": pitch, "sp": _tag, "len": len_m})
 
 
 ## Hadal snailfish: pale, translucent-looking, tadpole-shaped.
@@ -134,23 +166,28 @@ func _amphipods() -> void:
 	for s in mesh.get_surface_count():
 		mesh.surface_set_material(s, _creature_mat(0, 0.03, 20.0, 0.002))
 	var centers := [Vector3(-3.0, 0, 14.0), Vector3(3.0, 0, 12.0), Vector3(-5.5, 0, 9.5)]
+	var per := _scaled(90)
 	for c0 in centers:
+		if per <= 0:
+			break
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = mesh
-		mm.instance_count = 90
+		mm.instance_count = per
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.layers = Station.LAYER_EXT
 		mmi.custom_aabb = AABB(Vector3(-40, -20, -40), Vector3(80, 40, 80))
+		mmi.set_instance_shader_parameter("bio", 0.55)
 		add_child(mmi)
 		var offs := []
-		for i in 90:
+		for i in per:
 			offs.append(Vector3(_rng.randf_range(-2.5, 2.5), 0.0, _rng.randf_range(-2.5, 2.5)))
-		_swarms.append({"mm": mm, "c": c0, "o": offs, "ph": _rng.randf() * TAU})
+		_swarms.append({"mm": mm, "c": c0, "home": c0, "o": offs, "ph": _rng.randf() * TAU, "sp": _tag})
 
 
 func _jellyfish(count: int, glowing: bool) -> void:
+	count = _scaled(count)
 	var m := VoxModel.new(Vector3(0.6, 0.8, 0.6), 0.02)
 	m.ellipsoid(Vector3(0, 0.6, 0), Vector3(0.2, 0.14, 0.2), Color(0.7, 0.8, 0.9), Vox.K_ORGANIC)
 	m.cut_sphere(Vector3(0, 0.5, 0), 0.17)
@@ -170,12 +207,13 @@ func _jellyfish(count: int, glowing: bool) -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.set_instance_shader_parameter("phase", _rng.randf() * TAU)
 		mi.set_instance_shader_parameter("glow", (_rng.randf_range(0.2, 0.9) if i % 3 == 0 else 0.05) if glowing else 0.0)
+		mi.set_instance_shader_parameter("bio", 0.45)
 		add_child(mi)
 		var a := _rng.randf() * TAU
 		var r := _rng.randf_range(9.0, 26.0)
 		var base := Vector3(cos(a) * r, _rng.randf_range(1.0, 9.0), sin(a) * r + 4.0)
 		mi.position = base
-		_jellies.append({"n": mi, "p": base, "v": Vector3(_rng.randf_range(-0.08, 0.08), 0, _rng.randf_range(-0.08, 0.08)), "ph": _rng.randf() * TAU})
+		_jellies.append({"n": mi, "p": base, "v": Vector3(_rng.randf_range(-0.08, 0.08), 0, _rng.randf_range(-0.08, 0.08)), "ph": _rng.randf() * TAU, "sp": _tag})
 
 
 func _marine_snow() -> void:
@@ -236,29 +274,41 @@ func _marine_snow() -> void:
 
 ## Follow the active camera with the snow volume; animate the life.
 func update(dt: float, cam_pos: Vector3) -> void:
+	var rdt := dt
+	dt *= _activity
 	_t += dt
 	if _snow:
 		_snow.global_position = cam_pos
 	for s in _schools:
 		var a: float = s.ph + _t * s.w
-		var c: Vector3 = s.c + Vector3(cos(a), 0.0, sin(a)) * s.r
-		c.y = s.c.y + sin(_t * 0.2 + s.ph) * 1.2
+		s.pull = move_toward(float(s.get("pull", 0.0)), calm * 0.6 - (0.12 if floods and calm < 0.5 else 0.0), rdt * 0.03)
+		var home: Vector3 = (s.c as Vector3).lerp(APPROACH, s.pull)
+		var c: Vector3 = home + Vector3(cos(a), 0.0, sin(a)) * s.r + _flee(s, home, rdt)
+		c.y = home.y + sin(_t * 0.2 + s.ph) * 1.2
+		s.cur = c
 		var tangent := Vector3(-sin(a), 0, cos(a)) * signf(s.w)
 		var mm: MultiMesh = s.mm
 		for i in mm.instance_count:
 			var o: Vector3 = s.o[i]
 			var wob := Vector3(sin(_t * 0.7 + i), sin(_t * 0.5 + i * 1.7) * 0.4, cos(_t * 0.6 + i * 0.9)) * 0.35
 			var p := c + o + wob
+			if absf(p.x) < 6.0 and p.z > -9.5 and p.z < 9.5 and p.y < 4.0:
+				p = Station.push_out(p, 0.3)
 			var b := Basis.looking_at(-(tangent + wob * 0.15).normalized(), Vector3.UP)
 			mm.set_instance_transform(i, Transform3D(b, p))
 	for s in _solos:
 		var a: float = s.ph + _t * s.w
 		var c: Vector3 = s.c + Vector3(cos(a), 0, sin(a)) * s.r
+		c += _flee(s, c, rdt)
 		c.y = seabed.height(c.x, c.z) + float(s.get("above", 0.35))
 		var tangent := Vector3(-sin(a), 0, cos(a))
 		var n: Node3D = s.n
 		n.global_transform = Transform3D(Basis.looking_at(-tangent, Vector3.UP) * Basis(Vector3.RIGHT, float(s.get("pitch", 0.0))), c)
 	for sw in _swarms:
+		var to_home: Vector3 = sw.home
+		if lure != Vector3.INF and Vector2(lure.x - sw.home.x, lure.z - sw.home.z).length() < 15.0:
+			to_home = Vector3(lure.x, 0.0, lure.z)
+		sw.c = (sw.c as Vector3).move_toward(to_home, rdt * 0.12)
 		var mm: MultiMesh = sw.mm
 		for i in mm.instance_count:
 			var o: Vector3 = sw.o[i]
@@ -405,8 +455,9 @@ func _make_visitor(mesh: ArrayMesh, kind: String, len_m: float, mode: int, beat:
 	mi.layers = Station.LAYER_EXT
 	mi.visible = false
 	mi.name = kind.capitalize()
+	mi.set_instance_shader_parameter("bio", 1.0)
 	add_child(mi)
-	_visitor = {"n": mi, "kind": kind, "speed": speed, "dist": dist, "above": above, "gap": gap, "next": first, "t": -1.0, "dur": 1.0, "cued": false}
+	_visitor = {"n": mi, "kind": kind, "speed": speed, "dist": dist, "above": above, "gap": gap, "next": first / maxf(_encounters, 0.01), "t": -1.0, "dur": 1.0, "cued": false}
 
 
 ## Start a pass (or place one mid-pass, u in 0..1, for screenshots).
@@ -414,7 +465,7 @@ func visitor_pass(u := 0.0) -> void:
 	if _visitor.is_empty():
 		return
 	var side := -1.0 if _rng.randf() < 0.5 else 1.0
-	var z := _rng.randf_range(_visitor.dist.x, _visitor.dist.y)
+	var z := _rng.randf_range(_visitor.dist.x, _visitor.dist.y) * (1.0 - 0.35 * calm)
 	_visitor.p0 = Vector3(-side * 36.0, 0, z + _rng.randf_range(-4.0, 4.0))
 	_visitor.p1 = Vector3(side * 36.0, 0, z + _rng.randf_range(-4.0, 4.0))
 	_visitor.bend = Vector3(0, 0, _rng.randf_range(-5.0, 3.0))
@@ -453,7 +504,7 @@ func _update_visitor(dt: float) -> void:
 	var u := float(_visitor.t) / float(_visitor.dur)
 	if u >= 1.0:
 		_visitor.t = -1.0
-		_visitor.next = _rng.randf_range(_visitor.gap.x, _visitor.gap.y)
+		_visitor.next = _rng.randf_range(_visitor.gap.x, _visitor.gap.y) / maxf(_encounters, 0.01) * (1.0 - 0.4 * calm)
 		n.visible = false
 		return
 	var p := _visitor_at(u)
@@ -464,3 +515,45 @@ func _update_visitor(dt: float) -> void:
 		_visitor.cued = true
 		visitor.emit(String(_visitor.kind), p)
 
+
+
+# --- Operation 001: what the journal can identify ------------------------------------
+
+## Catalogued animals in the water right now: {id, pos, size}.
+func organisms() -> Array:
+	var r := []
+	for s in _schools:
+		if s.sp != "":
+			r.append({"id": s.sp, "pos": s.cur, "size": 3.0})
+	for s in _solos:
+		if s.sp != "":
+			r.append({"id": s.sp, "pos": (s.n as Node3D).global_position, "size": maxf(0.6, float(s.len))})
+	for j in _jellies:
+		if j.sp != "":
+			r.append({"id": j.sp, "pos": (j.n as Node3D).global_position, "size": 0.8})
+	for sw in _swarms:
+		if sw.sp != "":
+			r.append({"id": sw.sp, "pos": sw.c + Vector3(0, 0.1, 0), "size": 1.5})
+	if not _visitor.is_empty() and float(_visitor.t) >= 0.0:
+		var vid: String = {"whale": "minke", "shark": "sixgill"}.get(String(_visitor.kind), "")
+		if vid != "":
+			r.append({"id": vid, "pos": (_visitor.n as Node3D).global_position, "size": 5.0})
+	return r
+
+
+func _scaled(n: int) -> int:
+	return maxi(0, int(round(n * _density)))
+
+
+## Animals move off from the ROV / a diver close by; less so in silent running.
+func _flee(d: Dictionary, pos: Vector3, dt: float) -> Vector3:
+	var f: Vector3 = d.get("flee", Vector3.ZERO)
+	for q in disturbers:
+		var v := pos - q
+		var dist := v.length()
+		if dist < 5.0 and dist > 0.01:
+			f += v / dist * (5.0 - dist) * dt * 1.2 * (1.0 - calm * 0.6)
+	f *= exp(-dt * 0.35)
+	f = f.limit_length(8.0)
+	d.flee = f
+	return f

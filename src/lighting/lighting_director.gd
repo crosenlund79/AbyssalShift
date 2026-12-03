@@ -22,6 +22,9 @@ var desk_on := true
 var work_on := true
 var power := 1.0          ## mains power to machinery (fans, pumps): read by Soundscape
 var alarm := false        ## the soft alarm loop should play
+var silent := false       ## Operation 001: silent running (red night lighting, floods off)
+var _floods_before := true
+var _base_col := {}       ## interior Light3D -> designed colour
 
 var _now := 0.0
 var _tracks := {}         ## group -> Array of [t, v, ramp]
@@ -39,7 +42,9 @@ func setup(p_station: Station) -> void:
 		_offset[l] = _rng.randf_range(0.0, 0.7)
 	if station.desk_lamp:
 		_base[station.desk_lamp] = station.desk_lamp.light_energy
-	for k in ["flood", "interior", "emerg", "screens", "power"]:
+	for l in station.interior_lights:
+		_base_col[l] = l.light_color
+	for k in ["flood", "interior", "emerg", "screens", "power", "silent"]:
 		_tracks[k] = [[0.0, 0.0 if k == "emerg" else 1.0, false]]
 	_apply()
 
@@ -93,6 +98,21 @@ func cycle_interior() -> void:
 	interior_mode = (interior_mode + 1) % INTERIOR_MODES.size()
 	_key("interior", [[0.05, INTERIOR_MODES[interior_mode]]])
 	status.emit(INTERIOR_NAMES[interior_mode])
+
+
+## Silent running: floodlights off, interior on dim red night lighting.
+## Ending it brings the floods back if they were on before.
+func set_silent(on: bool) -> void:
+	if on == silent:
+		return
+	silent = on
+	_key("silent", [[1.6, 1.0 if on else 0.0, true]])
+	if on:
+		_floods_before = floods_on
+		if floods_on:
+			toggle_floods()
+	elif _floods_before and not floods_on:
+		toggle_floods()
 
 
 func toggle_desk() -> void:
@@ -164,13 +184,16 @@ func _apply() -> void:
 		l.visible = fl > 0.005
 	for m in station.flood_lamps:
 		m.set_instance_shader_parameter("indicator_glow", fl * 1.6)
+	var sl := level("silent")
 	for l in station.interior_lights:
 		var v := level("interior", _now - float(_offset[l]) * (1.0 if not blackout else 0.15))
 		if l.name == "WorkLamp" and not work_on:
 			v = 0.0
+		v *= lerpf(1.0, 0.3, sl)
 		l.light_energy = float(_base[l]) * v
+		l.light_color = (_base_col[l] as Color).lerp(Color(1.0, 0.13, 0.07), sl)
 		l.visible = v > 0.005
-	var iv := level("interior")
+	var iv := level("interior") * lerpf(1.0, 0.35, sl)
 	for m in station.interior_lamps:
 		m.set_instance_shader_parameter("lamp_glow", iv)
 		m.set_instance_shader_parameter("glow", iv)

@@ -49,6 +49,8 @@ var _radio_gap := Vector2(120.0, 210.0)
 var _radio_fx: AudioEffect
 var _ocean_db := -4.0
 var tape_on := false
+var extra_alarm := false     ## Operation 001: conventional alarms (CO2, ROV, tether) independent of EMMA
+var machinery_db := 0.0      ## Operation 001: silent running lowers the machinery
 var _tape: AudioStreamPlayer3D
 
 
@@ -215,7 +217,7 @@ func set_scenario(i: int) -> void:
 			_groan_gap = Vector2(50.0, 120.0)
 			_call_gap = Vector2(80.0, 170.0)
 			_radio_gap = Vector2(120.0, 210.0)
-		Scenario.HADAL:
+		Scenario.ABYSSAL:
 			_bed("hadal/resonance_loop", "Interior", -15.0)
 			_ocean_db = -10.0
 			_ocean.pitch_scale = 0.78
@@ -223,7 +225,7 @@ func set_scenario(i: int) -> void:
 			_groan_gap = Vector2(100.0, 220.0)
 			_call_gap = Vector2(110.0, 240.0)
 			_radio_gap = Vector2(200.0, 320.0)
-	AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Radio"), 1, i == Scenario.HADAL)
+	AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Radio"), 1, i == Scenario.ABYSSAL)
 	_next_creak = _rng.randf_range(_creak_gap.x, _creak_gap.y) * 0.5
 	_next_groan = _rng.randf_range(_groan_gap.x, _groan_gap.y)
 	_next_call = _rng.randf_range(_call_gap.x, _call_gap.y) * 0.6
@@ -283,7 +285,7 @@ func radio_call() -> void:
 	_radio_queue = [res.get_audio("radio/static"), res.get_audio_variant("radio/topside", i), res.get_audio("radio/static")]
 	subtitle.emit(("TOPSIDE (ACOUSTIC LINK, %.0f S DELAY): " % (RigData.depth / 1500.0 * 2.0) if scenario != Scenario.SHELF else "TOPSIDE: ") + RADIO_LINES[i], 9.0)
 	RigData.log_line("RX " + RADIO_LINES[i].substr(0, 42) + "...")
-	if scenario == Scenario.HADAL:
+	if scenario == Scenario.ABYSSAL:
 		_radio_queue.push_front(res.get_audio("radio/static"))
 	_radio_next()
 	_next_radio = _rng.randf_range(_radio_gap.x, _radio_gap.y)
@@ -321,14 +323,15 @@ func _process(dt: float) -> void:
 	for m in _machines:
 		var p: AudioStreamPlayer3D = m[0]
 		p.pitch_scale = lerpf(0.55, 1.0, pw)
-		p.volume_db = float(m[1]) + linear_to_db(maxf(pw, 0.001))
+		p.volume_db = float(m[1]) + linear_to_db(maxf(pw, 0.001)) + machinery_db
 		if pw < 0.01 and p.playing:
 			p.stream_paused = true
 		elif pw >= 0.01 and p.stream_paused:
 			p.stream_paused = false
-	if director.alarm and not _alarm.playing:
+	var alarm_on := director.alarm or extra_alarm
+	if alarm_on and not _alarm.playing:
 		_alarm.play()
-	elif not director.alarm and _alarm.playing:
+	elif not alarm_on and _alarm.playing:
 		_alarm.stop()
 	# random structure sounds around the listener (inside the hull)
 	# the structure: settling ticks, occasional creaks, rare deep groans
@@ -337,12 +340,12 @@ func _process(dt: float) -> void:
 		_next_creak = _rng.randf_range(_creak_gap.x, _creak_gap.y)
 		var off := Vector3(_rng.randf_range(-6, 6), _rng.randf_range(1.5, 3.2), _rng.randf_range(-6, 6))
 		var r := _rng.randf()
-		if scenario == Scenario.HADAL and r < 0.6:
+		if scenario == Scenario.ABYSSAL and r < 0.6:
 			play("hadal/settle", _listener_pos + off * 0.7, -9.0, "Interior", false, _rng.randf_range(0.8, 1.15))
 		elif r < 0.75:
 			play("structure/ping", _listener_pos + off * 0.6, -9.0 if scenario != Scenario.SHELF else -13.0, "Interior", false, _rng.randf_range(0.85, 1.1))
 		else:
-			play("structure/creak", _listener_pos + off, -6.0 if scenario != Scenario.SHELF else -11.0, "Interior", false, _rng.randf_range(0.75, 1.0) * (0.85 if scenario == Scenario.HADAL else 1.0))
+			play("structure/creak", _listener_pos + off, -6.0 if scenario != Scenario.SHELF else -11.0, "Interior", false, _rng.randf_range(0.75, 1.0) * (0.85 if scenario == Scenario.ABYSSAL else 1.0))
 	_next_groan -= dt
 	if _next_groan <= 0.0:
 		_next_groan = _rng.randf_range(_groan_gap.x, _groan_gap.y)

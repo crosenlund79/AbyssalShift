@@ -14,12 +14,14 @@ var _status: Label
 var _help: Label
 var _cam: Control
 var _cam_text: Label
+var _grain: ColorRect
+var _flash: ColorRect
 var _sub_t := 0.0
 var _status_t := 0.0
 var _t := 0.0
 var _help_t := 14.0
 
-const HELP := "WASD move · Shift brisk · Mouse look · E interact / sit / stand · F torch\nL exterior floodlights · B blackout test · N interior lights · C exterior camera (R lamp)\n1 / 2 / 3 depth: continental shelf 100 m · deep ocean 1,500 m · Challenger Deep 10,935 m\nF12 screenshot · F1 help · Esc release mouse"
+const HELP := "WASD move · Shift brisk · Mouse look · E interact / sit / stand · F torch · Tab systems · J journal · Q document (dome seat)\nH biosignature overlay (dome seat) · Z silent running · L floodlights · B blackout test · N interior lights · C exterior camera\nROV: pilot station in the control room · diving: the diver hatch (100 m site) · F1 help · F12 screenshot · Esc menu · manual: menu and ROV desk"
 
 
 func _ready() -> void:
@@ -54,6 +56,7 @@ func _ready() -> void:
 	gm.shader = load("res://src/ui/camera_overlay.gdshader")
 	grain.material = gm
 	_cam.add_child(grain)
+	_grain = grain
 	_cam_text = Label.new()
 	_cam_text.add_theme_font_size_override("font_size", 17)
 	_cam_text.add_theme_color_override("font_color", Color(0.9, 0.95, 0.9, 0.9))
@@ -61,6 +64,11 @@ func _ready() -> void:
 	_cam_text.size = Vector2(900, 80)
 	_cam.add_child(_cam_text)
 	_cam.visible = false
+	_flash = ColorRect.new()
+	_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash.color = Color(1, 1, 1, 0)
+	add_child(_flash)
 	_fade = ColorRect.new()
 	_fade.color = Color.BLACK
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -69,7 +77,7 @@ func _ready() -> void:
 	_title = _label(30, Color(0.9, 0.9, 0.86))
 	_title.size = Vector2(1000, 120)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.text = "ABYSSAL SHIFT\n\nMRV-1 Haldane  ·  Into the Depths"
+	_title.text = "ABYSSAL SHIFT\n\nOperation 001  ·  First Research Shift"
 	_sub = _title
 
 
@@ -115,8 +123,25 @@ func toggle_help() -> void:
 
 
 func set_camera_mode(on: bool) -> void:
-	_cam.visible = on
-	_dot.visible = not on
+	set_feed("camera" if on else "")
+
+
+## Full-screen views: "" (first person), "camera" (exterior inspection
+## camera), "rov" (ROV pilot feed), "dive" (dive computer, no grain).
+func set_feed(kind: String) -> void:
+	_cam.visible = kind != ""
+	_grain.visible = kind in ["camera", "rov"]
+	_dot.visible = kind in ["", "dive"]
+	_cam_text.size = Vector2(1100, 160)
+
+
+func feed_text(text: String) -> void:
+	_cam_text.text = text
+
+
+## Camera shutter: a short white flash.
+func flash() -> void:
+	_flash.color.a = 0.55
 
 
 func camera_info(depth: float, heading: float, elapsed: float) -> void:
@@ -145,5 +170,6 @@ func _process(dt: float) -> void:
 	_subtitle.modulate.a = clampf(_sub_t, 0.0, 1.0)
 	_status_t -= dt
 	_status.modulate.a = clampf(_status_t, 0.0, 1.0)
+	_flash.color.a = maxf(0.0, _flash.color.a - dt * 2.5)
 	_help_t -= dt
 	_help.modulate.a = clampf(_help_t, 0.0, 1.0) * 0.85

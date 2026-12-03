@@ -21,6 +21,7 @@ var station: Station
 var power := 1.0
 var tape_playing := false
 var _t := 0.0
+var game_minutes := -1.0     ## Operation 001: the shift clock (game time); <0 = real UTC
 
 
 func setup(p_station: Station) -> void:
@@ -107,7 +108,7 @@ func update(dt: float, p_power: float, p_tape: bool) -> void:
 func _clock() -> void:
 	if station.clock_hands.size() < 3:
 		return
-	var unix := Time.get_unix_time_from_system()
+	var unix := Time.get_unix_time_from_system() if game_minutes < 0.0 else game_minutes * 60.0
 	var sec := fmod(unix, 60.0)
 	var whole := floorf(sec)
 	var step := clampf((sec - whole) / 0.12, 0.0, 1.0)

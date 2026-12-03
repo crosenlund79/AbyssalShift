@@ -9,7 +9,7 @@ extends RefCounted
 
 const SHELF := 0
 const DEEP := 1
-const HADAL := 2
+const ABYSSAL := 2   ## 6,000 m abyssal plain (Operation 001; replaced Challenger Deep)
 
 const DATA := [
 	{
@@ -35,8 +35,8 @@ const DATA := [
 		"event_gap": Vector2(50.0, 140.0),
 	},
 	{
-		"key": "C", "name": "CHALLENGER DEEP", "depth": 10935.0, "temp": 2.5,
-		"site": "C1", "pos": "N 11 22.3  E 142 35.5", "sonar": 50,
+		"key": "C", "name": "ABYSSAL PLAIN", "depth": 5940.0, "temp": 1.4,
+		"site": "C3", "pos": "N 13 52.6  W 131 18.4", "sonar": 100,
 		"fog_density": 0.02, "fog_albedo": Color(0.65, 0.72, 0.78), "fog_emission": Color(0.0, 0.0, 0.0),
 		"depth_fog": 0.014, "fog_color": Color(0.0, 0.0, 0.0),
 		"ambient": Color(0.04, 0.05, 0.06), "ambient_energy": 0.22, "exposure": 1.2,

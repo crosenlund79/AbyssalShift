@@ -11,13 +11,17 @@ extends Node3D
 const SIZE := 300.0
 const STEP := 1.0
 const CENTER := Vector3(0.0, 0.0, 20.0)
+const TRENCH_X := 36.0      ## 6,000 m site: where the trench edge starts (starboard)
+const TRENCH_DROP := 150.0  ## and how far it falls
 
 var scenario := Scenario.DEEP
+var organisms: Array = []    ## Operation 001: catalogued sessile life {id, pos, size}
 var _n1 := FastNoiseLite.new()
 var _n2 := FastNoiseLite.new()
 var _n3 := FastNoiseLite.new()
 var _rng := RandomNumberGenerator.new()
 var _rock_mat: ShaderMaterial
+var _rock_cells := {}   ## Vector2i (3 m cells) -> true where a sizeable rock lies
 
 
 func _init(p_scenario: int = Scenario.DEEP) -> void:
@@ -54,21 +58,59 @@ func height(x: float, z: float) -> float:
 			h -= fall * (34.0 + _n1.get_noise_2d(x * 0.5, z * 0.5) * 10.0)
 			h += smoothstep(edge - 2.0, edge + 6.0, z) * (1.0 - fall) * _n2.get_noise_2d(x * 2.0, z * 2.0) * 2.5
 			h += smoothstep(40.0, 12.0, Vector2(x + 32.0, z + 26.0).length()) * 5.0
-		Scenario.HADAL:
-			h += _n2.get_noise_2d(x, z) * (0.06 + 0.25 * wild) + _n1.get_noise_2d(x, z) * 0.8 * wild
-			# the trench walls: steep, terraced, rising out of the light
-			var ax := absf(x + _n1.get_noise_2d(0.0, z) * 8.0)
-			var wall := smoothstep(26.0, 48.0, ax)
-			h += wall * (55.0 + _n1.get_noise_2d(x * 0.7, z * 0.7) * 18.0)
-			h += wall * floor(_n2.get_noise_2d(x * 0.5, z * 0.5) * 3.0) * 1.5
-			h += z * 0.015
+		Scenario.ABYSSAL:
+			# Operation 001: a manganese-nodule abyssal plain at 5,940 m; to
+			# starboard the edge of a trench falls away in rocky terraces,
+			# within reach of the ROV's tether and below the rig's rating
+			h += _n2.get_noise_2d(x, z) * (0.05 + 0.2 * wild) + _n1.get_noise_2d(x, z) * 0.7 * wild
+			var ax := x + _n1.get_noise_2d(0.0, z * 0.8) * 7.0
+			var fall := smoothstep(TRENCH_X, TRENCH_X + 70.0, ax)
+			h -= fall * (TRENCH_DROP + _n1.get_noise_2d(x * 0.6, z * 0.6) * 14.0)
+			h += fall * (1.0 - fall) * floor(_n2.get_noise_2d(x * 0.45, z * 0.45) * 3.0) * 3.0
 	return h
 
 
 func build() -> void:
 	_terrain()
 	_rocks()
+	if scenario == Scenario.ABYSSAL:
+		_nodules()
 	_life()
+
+
+## Operation 001 (ROV tether): rocky ground where a tether can snag -
+## a placed rock nearby, or a steep slope.
+func rocky(x: float, z: float) -> bool:
+	if _rock_cells.has(Vector2i(floori(x / 3.0), floori(z / 3.0))):
+		return true
+	var h := height(x, z)
+	return absf(height(x + 1.0, z) - h) + absf(height(x, z + 1.0) - h) > 0.9
+
+
+## A manganese-nodule field: fist-sized black lumps half-buried in the ooze.
+func _nodules() -> void:
+	var mat := _rock_mat.duplicate() as ShaderMaterial
+	mat.set_shader_parameter("fouling", 0.25)
+	var meshes: Array[ArrayMesh] = []
+	for i in 3:
+		meshes.append(_rock_mesh(40 + i, 0.7, Color(0.09, 0.075, 0.06).lerp(Color(0.16, 0.12, 0.08), i / 2.0)))
+	var xf: Array = [[], [], []]
+	var tries := 0
+	var placed := 0
+	while placed < 2400 and tries < 9000:
+		tries += 1
+		var p := Vector2(_rng.randf_range(-60, 70), _rng.randf_range(-55, 95))
+		if _near_rig(p, 1.0):
+			continue
+		var h := height(p.x, p.y)
+		if absf(height(p.x + 1.0, p.y) - h) > 0.35:
+			continue
+		var sc := _rng.randf_range(0.05, 0.13)
+		xf[placed % 3].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(sc, sc * 0.7, sc)), Vector3(p.x, h - sc * 0.25, p.y)))
+		placed += 1
+	for i in 3:
+		var mm := _multi(meshes[i], xf[i], "Nodules%d" % i)
+		mm.material_override = mat
 
 
 func _terrain() -> void:
@@ -147,7 +189,7 @@ func _rocks() -> void:
 	var xforms: Array = []
 	for i in meshes.size():
 		xforms.append([])
-	var count: int = [320, 260, 120][scenario]
+	var count: int = [320, 260, 220][scenario]
 	var placed := 0
 	var tries := 0
 	while placed < count and tries < 5000:
@@ -162,7 +204,7 @@ func _rocks() -> void:
 			s *= _rng.randf_range(1.6, 3.0)
 		elif scenario == Scenario.SHELF and _rng.randf() < 0.3:
 			s *= _rng.randf_range(1.5, 3.0)
-		elif scenario == Scenario.HADAL and slope < 0.3 and _rng.randf() < 0.7:
+		elif scenario == Scenario.ABYSSAL and slope < 0.3 and _rng.randf() < 0.7:
 			continue   # the trench floor is mostly bare ooze
 		if p.length() < 24.0 and s > 1.4:
 			s = 1.2
@@ -170,6 +212,8 @@ func _rocks() -> void:
 		var k := _rng.randi() % meshes.size()
 		var sink := 0.15 if slope < 0.6 else 0.25 + slope * 0.35
 		xforms[k].append(Transform3D(b.scaled(Vector3.ONE * s), Vector3(p.x, h - sink * s, p.y)))
+		if s > 0.6:
+			_rock_cells[Vector2i(floori(p.x / 3.0), floori(p.y / 3.0))] = true
 		placed += 1
 	for k in meshes.size():
 		_multi(meshes[k], xforms[k], "Rocks%d" % k)
@@ -211,9 +255,9 @@ func _life() -> void:
 		Scenario.DEEP:
 			# VP004: sparser and stranger - glass sponges, bamboo coral, sea
 			# lilies on their stalks, brittle stars, sea pens
-			kinds = [[_glass_sponge(), 22], [_pen(), 55], [_cucumber(Color(0.7, 0.35, 0.38)), 35], [_brittle(Color(0.82, 0.7, 0.62)), 55], [_swaying(_bamboo_coral(), 0.05, 0.8), 14], [_swaying(_sea_lily(), 0.06, 0.7), 26]]
-		Scenario.HADAL:
-			kinds = [[_xenophyophore(), 55], [_cucumber(Color(0.85, 0.6, 0.62)), 30]]
+			kinds = [[_glass_sponge(), 22, "glass_sponge"], [_pen(), 55], [_cucumber(Color(0.7, 0.35, 0.38)), 35], [_brittle(Color(0.82, 0.7, 0.62)), 55], [_swaying(_bamboo_coral(), 0.05, 0.8), 14, "bamboo_coral"], [_swaying(_sea_lily(), 0.06, 0.7), 26]]
+		Scenario.ABYSSAL:
+			kinds = [[_xenophyophore(), 55, "xenophyophore"], [_cucumber(Color(0.85, 0.6, 0.62)), 30, "sea_pig"]]
 	for kd in kinds:
 		var xf: Array = []
 		var tries := 0
@@ -229,7 +273,10 @@ func _life() -> void:
 				continue
 			var s := _rng.randf_range(0.7, 1.4)
 			xf.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(p.x, h - 0.02, p.y)))
-		_multi(kd[0], xf, "Life")
+		_multi(kd[0], xf, "Life").set_instance_shader_parameter("bio", 0.3)
+		if kd.size() > 2:
+			for t in xf:
+				organisms.append({"id": kd[2], "pos": t.origin + Vector3(0, 0.25, 0), "size": 0.6})
 
 
 func _sponge(c: Color) -> ArrayMesh:
@@ -361,6 +408,7 @@ func _reefs() -> void:
 	var centres := [Vector2(-9, 16), Vector2(8, 21), Vector2(-15, 4), Vector2(14, 8), Vector2(-4, 28), Vector2(18, -6), Vector2(-17, -12), Vector2(3, 13)]
 	for ci in centres.size():
 		var cc: Vector2 = centres[ci]
+		organisms.append({"id": "lophelia", "pos": Vector3(cc.x, height(cc.x, cc.y) + 0.3, cc.y), "size": 2.6})
 		for i in 26:
 			var p := cc + Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * _rng.randf_range(0.3, 2.8)
 			if _near_rig(p, 1.0):
@@ -373,7 +421,7 @@ func _reefs() -> void:
 			lists[k].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(p.x, h - 0.04, p.y)))
 	var meshes := [white, orange, bubblegum, rubble]
 	for k in 4:
-		_multi(meshes[k], lists[k], "Reef")
+		_multi(meshes[k], lists[k], "Reef").set_instance_shader_parameter("bio", 0.35 if k < 3 else 0.0)
 
 
 ## Tall sea pen (Funiculina): a slender whip up to a metre with polyps.

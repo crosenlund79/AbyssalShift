@@ -4,6 +4,7 @@
 // the edge-aware bevel of VoxelMesher: UV2 = corner + 2 * edge flags.
 shader_type spatial;
 render_mode depth_draw_opaque, cull_back, specular_schlick_ggx;
+#include "res://src/world/shaders/bio.gdshaderinc"
 
 uniform float bevel = 0.34;
 uniform float bevel_width = 0.22;
@@ -86,4 +87,5 @@ void fragment() {
 		em = to_linear(alarm_color) * alarm_glow * 6.0;
 	}
 	EMISSION = em;
+	EMISSION += bio_emission((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, NORMAL, VIEW);
 }

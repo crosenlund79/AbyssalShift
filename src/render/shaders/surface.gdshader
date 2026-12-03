@@ -5,6 +5,7 @@
 // object-space noise, so nothing tiles and no textures are needed.
 shader_type spatial;
 render_mode cull_back, specular_schlick_ggx;
+#include "res://src/world/shaders/bio.gdshaderinc"
 
 uniform int finish = 0;
 uniform float wear = 0.5;
@@ -156,4 +157,5 @@ void fragment() {
 	METALLIC = metal;
 	SPECULAR = spec;
 	EMISSION = em;
+	EMISSION += bio_emission((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, CAMERA_POSITION_WORLD, NORMAL, VIEW);
 }

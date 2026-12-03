@@ -10,7 +10,9 @@ extends RefCounted
 ##   1. user overrides  <override_root>/audio/foley/step.<ogg|wav|mp3> and/or
 ##      step_<n>.<ext> (runtime-loaded, no rebuild; effective after a restart)
 ##   2. Claude's packaged fallbacks  res://assets/audio/foley/template_step.ogg
-##      and/or template_step_<n>.ogg (ElevenLabs recordings made for this build)
+##      and/or template_step_<n>.ogg (ElevenLabs recordings made for this build);
+##      EMMA's voice fragments are packaged under their own names, e.g.
+##      res://assets/audio/emma/EMMA_System_Offline.wav
 ## Invalid overrides are skipped with a warning. Results are cached.
 
 const AUDIO_DIR := "audio"
@@ -70,11 +72,12 @@ func get_audio_variants(logical_name: String) -> Array:
 			break
 	if out.is_empty():
 		for nm in names:
-			var path := fallback_path(nm)
-			if ResourceLoader.exists(path):
-				var s := load(path) as AudioStream
-				if s != null:
-					out.append(s)
+			for path in [fallback_path(nm), AUDIO_FALLBACK_ROOT.path_join(nm + ".wav")]:
+				if ResourceLoader.exists(path):
+					var s := load(path) as AudioStream
+					if s != null:
+						out.append(s)
+						break
 	_variants[key] = out
 	return out
 

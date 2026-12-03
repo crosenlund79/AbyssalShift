@@ -156,7 +156,7 @@ func trigger_random() -> void:
 		r -= w[k]
 		if r <= 0.0:
 			match k:
-				"pass": trigger(-1 if scenario != Scenario.HADAL else 0)
+				"pass": trigger(-1 if scenario != Scenario.ABYSSAL else 0)
 				"puff": puff()
 				"occlude": occlude()
 				"flash": flash()
