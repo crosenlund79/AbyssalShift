@@ -48,6 +48,8 @@ var _call_gap := Vector2(80.0, 170.0)
 var _radio_gap := Vector2(120.0, 210.0)
 var _radio_fx: AudioEffect
 var _ocean_db := -4.0
+var tape_on := false
+var _tape: AudioStreamPlayer3D
 
 
 func setup(p_station: Station, p_director: LightingDirector) -> void:
@@ -90,6 +92,16 @@ func setup(p_station: Station, p_director: LightingDirector) -> void:
 	station.add_child(_radio)
 	_radio.global_position = station.radio_pos
 	_radio.finished.connect(_radio_next)
+	# the operator's cassette deck (battery powered: it plays on in a blackout)
+	_tape = AudioStreamPlayer3D.new()
+	_tape.stream = _loop("interior/tape_loop")
+	_tape.bus = "Interior"
+	_tape.volume_db = -9.0
+	_tape.unit_size = 1.6
+	_tape.max_distance = 14.0
+	_tape.attenuation_filter_cutoff_hz = 9000.0
+	station.add_child(_tape)
+	_tape.global_position = station.tape_pos
 	director.cue.connect(func(sound: String, pos: Vector3) -> void: play(sound, pos, 0.0, "SFX", pos == Vector3.ZERO))
 
 
@@ -229,6 +241,19 @@ func _bed(logical: String, bus: String, db: float) -> void:
 	_beds.append(p)
 
 
+## Play / stop the cassette (resumes where it stopped, like a tape).
+func toggle_tape() -> bool:
+	tape_on = not tape_on
+	if _tape.stream == null:
+		return tape_on
+	if tape_on:
+		_tape.play(_tape.get_meta("at", 0.0))
+	else:
+		_tape.set_meta("at", _tape.get_playback_position())
+		_tape.stop()
+	return tape_on
+
+
 func radio_playing() -> bool:
 	return _radio.playing
 
@@ -236,6 +261,10 @@ func radio_playing() -> bool:
 ## Ocean events: what the water carries back.
 func ocean_event(kind: String, pos: Vector3) -> void:
 	match kind:
+		"whale":
+			play("shallow/whale", pos, -4.0, "Exterior", false, _rng.randf_range(0.95, 1.05))
+		"shark":
+			play("exterior/movement", pos, -8.0, "Exterior", false, _rng.randf_range(0.85, 0.95))
 		"puff":
 			play("shallow/fish_school" if scenario == Scenario.SHELF else "exterior/sediment", pos, -4.0, "Exterior", false, _rng.randf_range(0.8, 1.0))
 		"occlude":

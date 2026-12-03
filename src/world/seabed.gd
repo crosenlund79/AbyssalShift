@@ -204,9 +204,14 @@ func _life() -> void:
 	var kinds: Array = []
 	match scenario:
 		Scenario.SHELF:
-			kinds = [[_sponge(Color(0.85, 0.65, 0.3)), 60], [_sea_fan(Color(0.85, 0.35, 0.25)), 45], [_sea_fan(Color(0.9, 0.75, 0.55)), 35], [_anemone(), 50], [_star(Color(0.85, 0.4, 0.2)), 50], [_cucumber(Color(0.45, 0.32, 0.25)), 25]]
+			# VP004: a cold-water coral shelf (Desmophyllum / Lophelia reef
+			# patches, bubblegum coral, tall sea-pen meadows on the mud)
+			_reefs()
+			kinds = [[_sponge(Color(0.85, 0.65, 0.3)), 60], [_sea_fan(Color(0.85, 0.35, 0.25)), 45], [_sea_fan(Color(0.9, 0.75, 0.55)), 35], [_anemone(), 70], [_star(Color(0.85, 0.4, 0.2)), 50], [_cucumber(Color(0.45, 0.32, 0.25)), 25], [_swaying(_tall_pen(Color(0.86, 0.78, 0.82)), 0.09, 1.0), 90], [_brittle(Color(0.75, 0.55, 0.45)), 70]]
 		Scenario.DEEP:
-			kinds = [[_sponge(Color(0.85, 0.8, 0.66)), 40], [_pen(), 70], [_cucumber(Color(0.7, 0.35, 0.38)), 45], [_star(Color(0.8, 0.6, 0.5)), 60]]
+			# VP004: sparser and stranger - glass sponges, bamboo coral, sea
+			# lilies on their stalks, brittle stars, sea pens
+			kinds = [[_glass_sponge(), 22], [_pen(), 55], [_cucumber(Color(0.7, 0.35, 0.38)), 35], [_brittle(Color(0.82, 0.7, 0.62)), 55], [_swaying(_bamboo_coral(), 0.05, 0.8), 14], [_swaying(_sea_lily(), 0.06, 0.7), 26]]
 		Scenario.HADAL:
 			kinds = [[_xenophyophore(), 55], [_cucumber(Color(0.85, 0.6, 0.62)), 30]]
 	for kd in kinds:
@@ -296,3 +301,149 @@ func _xenophyophore() -> ArrayMesh:
 	var dg := DensityGrid.around(Vector3(-0.25, -0.05, -0.25), Vector3(0.25, 0.2, 0.25), 0.02)
 	dg.blob(Vector3(0, 0.04, 0), Vector3(0.17, 0.09, 0.15), Color(0.82, 0.78, 0.68), Vox.K_ORGANIC, nz, 0.04, 1.0)
 	return SmoothMesher.build_mesh(dg, VoxModel.smooth_material)
+
+
+# --- VP004 additions ------------------------------------------------------------------
+
+## Duplicate a mesh's smooth material with the bottom-current sway on.
+func _swaying(mesh: ArrayMesh, amount: float, h: float) -> ArrayMesh:
+	for i in mesh.get_surface_count():
+		var m := (mesh.surface_get_material(i) as ShaderMaterial).duplicate() as ShaderMaterial
+		m.set_shader_parameter("sway", amount)
+		m.set_shader_parameter("sway_h", h)
+		mesh.surface_set_material(i, m)
+	return mesh
+
+
+## Branching colony grown by recursive forks (coral, gorgonian). planar keeps
+## it a fan across the current; knobs = swollen tips; nodes = dark joints.
+func _branching(seed_i: int, c: Color, c_tip: Color, height: float, gens: int, r0: float, spread: float, planar := false, knobs := false, nodes := Color(0, 0, 0, 0)) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_i
+	var vs := clampf(r0 * 0.9, 0.012, 0.025)
+	var m := VoxModel.new(Vector3(height, height, height), vs)
+	var segs := [[Vector3.ZERO, Vector3.UP, height * 0.28, r0]]
+	for g in gens:
+		var next := []
+		var col := c.lerp(c_tip, float(g) / maxf(gens - 1, 1))
+		for sg in segs:
+			var a: Vector3 = sg[0]
+			var dir: Vector3 = sg[1]
+			var b: Vector3 = a + dir * float(sg[2])
+			var r: float = sg[3]
+			m.capsule(a, b, maxf(r, vs * 0.6), col, Vox.K_ORGANIC, maxf(r * 0.8, vs * 0.55))
+			if nodes.a > 0.0:
+				m.sphere(b, maxf(r * 1.25, vs * 0.7), nodes, Vox.K_ORGANIC)
+			if g == gens - 1:
+				if knobs:
+					m.sphere(b, maxf(r * 1.7, vs), c_tip, Vox.K_ORGANIC)
+				continue
+			var kids := 2 if rng.randf() < 0.7 else 3
+			for i in kids:
+				var off := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.2, 0.5), 0.0 if planar else rng.randf_range(-1, 1))
+				var nd := (dir + off * spread).normalized()
+				nd.y = maxf(nd.y, 0.25)
+				if planar:
+					nd.z *= 0.15
+				next.append([b, nd.normalized(), float(sg[2]) * rng.randf_range(0.68, 0.86), r * 0.72])
+		segs = next
+	return m.build()
+
+
+## Reef patches: clusters of white and orange stony-coral bushes with the odd
+## red bubblegum-coral tree among them, and coral rubble around.
+func _reefs() -> void:
+	var white := _branching(31, Color(0.88, 0.86, 0.8), Color(0.97, 0.95, 0.9), 0.55, 5, 0.022, 0.75, false, true)
+	var orange := _branching(47, Color(0.86, 0.55, 0.35), Color(0.95, 0.72, 0.5), 0.5, 5, 0.022, 0.8, false, true)
+	var bubblegum := _swaying(_branching(59, Color(0.72, 0.2, 0.22), Color(0.9, 0.4, 0.42), 1.1, 4, 0.04, 0.6, true, true), 0.04, 1.1)
+	var rubble := _branching(71, Color(0.62, 0.6, 0.55), Color(0.7, 0.68, 0.62), 0.25, 3, 0.02, 1.2, false, false)
+	var lists := [[], [], [], []]
+	var centres := [Vector2(-9, 16), Vector2(8, 21), Vector2(-15, 4), Vector2(14, 8), Vector2(-4, 28), Vector2(18, -6), Vector2(-17, -12), Vector2(3, 13)]
+	for ci in centres.size():
+		var cc: Vector2 = centres[ci]
+		for i in 26:
+			var p := cc + Vector2(_rng.randf_range(-1, 1), _rng.randf_range(-1, 1)) * _rng.randf_range(0.3, 2.8)
+			if _near_rig(p, 1.0):
+				continue
+			var k := 0 if _rng.randf() < 0.55 else (1 if _rng.randf() < 0.6 else 3)
+			if i < 2:
+				k = 2
+			var s := _rng.randf_range(0.7, 1.7) if k != 2 else _rng.randf_range(0.8, 1.3)
+			var h := height(p.x, p.y)
+			lists[k].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(p.x, h - 0.04, p.y)))
+	var meshes := [white, orange, bubblegum, rubble]
+	for k in 4:
+		_multi(meshes[k], lists[k], "Reef")
+
+
+## Tall sea pen (Funiculina): a slender whip up to a metre with polyps.
+func _tall_pen(c: Color) -> ArrayMesh:
+	var m := VoxModel.new(Vector3(0.24, 1.1, 0.24), 0.012)
+	var prev := Vector3.ZERO
+	for i in 10:
+		var t := (i + 1) / 10.0
+		var p := Vector3(sin(t * 2.2) * 0.05, t * 1.0, 0.0)
+		m.capsule(prev, p, 0.008, c, Vox.K_ORGANIC, 0.007)
+		if i > 3:
+			m.sphere(p + Vector3(0.012 * (1 if i % 2 == 0 else -1), 0, 0.008), 0.008, c * Color(1.08, 1.05, 1.08), Vox.K_ORGANIC)
+		prev = p
+	return m.build()
+
+
+## Brittle star: a small disc, five long thin curling arms.
+func _brittle(c: Color) -> ArrayMesh:
+	var m := VoxModel.new(Vector3(0.45, 0.05, 0.45), 0.01)
+	m.ellipsoid(Vector3(0, 0.012, 0), Vector3(0.028, 0.012, 0.028), c, Vox.K_ORGANIC)
+	for i in 5:
+		var a := i * TAU / 5.0
+		var prev := Vector3(cos(a), 0, sin(a)) * 0.022 + Vector3(0, 0.01, 0)
+		for j in 5:
+			var aa := a + (j + 1) * 0.18 * (1 if i % 2 == 0 else -1)
+			var p := Vector3(cos(aa), 0, sin(aa)) * (0.022 + (j + 1) * 0.034) + Vector3(0, 0.008 + 0.006 * sin(j * 1.3 + i), 0)
+			m.capsule(prev, p, 0.0055 - j * 0.0007, c, Vox.K_ORGANIC)
+			prev = p
+	return m.build()
+
+
+## Glass sponge: a pale latticed vase on a short stalk.
+func _glass_sponge() -> ArrayMesh:
+	var m := VoxModel.new(Vector3(0.3, 0.6, 0.3), 0.012)
+	var c := Color(0.88, 0.86, 0.78)
+	m.capsule(Vector3(0, 0, 0), Vector3(0, 0.12, 0), 0.025, c, Vox.K_ORGANIC, 0.04)
+	m.capsule(Vector3(0, 0.1, 0), Vector3(0, 0.48, 0), 0.045, c, Vox.K_ORGANIC, 0.075)
+	m.cut_cylinder(Vector3(0, 0.2, 0), Vector3(0, 0.6, 0), 0.055)
+	for i in 4:
+		m.torus(Vector3(0, 0.2 + i * 0.08, 0), Vector3.UP, 0.05 + i * 0.007, 0.007, c * Color(1.04, 1.04, 1.04), Vox.K_ORGANIC)
+	return m.build()
+
+
+## Bamboo coral: a white fan with dark joints.
+func _bamboo_coral() -> ArrayMesh:
+	return _branching(83, Color(0.92, 0.9, 0.84), Color(0.96, 0.95, 0.9), 0.8, 4, 0.016, 0.55, true, false, Color(0.3, 0.22, 0.16))
+
+
+## Stalked sea lily (crinoid): a thin stalk with whorls of cirri and a crown
+## of feathery arms bent back into the current.
+func _sea_lily() -> ArrayMesh:
+	var m := VoxModel.new(Vector3(0.4, 0.8, 0.4), 0.012)
+	var c := Color(0.85, 0.75, 0.55)
+	var top := Vector3(0.02, 0.6, 0.0)
+	m.capsule(Vector3.ZERO, Vector3(0.0, 0.3, 0.0), 0.009, c, Vox.K_ORGANIC, 0.007)
+	m.capsule(Vector3(0.0, 0.3, 0.0), top, 0.007, c, Vox.K_ORGANIC, 0.006)
+	for w in 3:
+		var y := 0.15 + w * 0.15
+		for i in 5:
+			var a := i * TAU / 5.0 + w
+			m.capsule(Vector3(0, y, 0), Vector3(cos(a) * 0.05, y - 0.02, sin(a) * 0.05), 0.0035, c * Color(0.9, 0.9, 0.9), Vox.K_ORGANIC)
+	m.sphere(top, 0.02, c, Vox.K_ORGANIC)
+	for i in 10:
+		var a := i * TAU / 10.0
+		var d := Vector3(cos(a), 0, sin(a))
+		var p1 := top + d * 0.08 + Vector3(0, 0.07, 0)
+		var p2 := top + d * 0.15 + Vector3(0.05, 0.08, 0)
+		var p3 := top + d * 0.19 + Vector3(0.1, 0.02, 0)
+		m.capsule(top, p1, 0.006, c, Vox.K_ORGANIC, 0.005)
+		m.capsule(p1, p2, 0.005, c, Vox.K_ORGANIC, 0.004)
+		m.capsule(p2, p3, 0.004, c * Color(1.05, 1.0, 0.95), Vox.K_ORGANIC, 0.003)
+	return m.build()
+

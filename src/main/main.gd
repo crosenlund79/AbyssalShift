@@ -17,6 +17,7 @@ var shapes: Silhouettes
 var director: LightingDirector
 var sound: Soundscape
 var displays: Displays
+var motion: AmbientMotion
 var player: Player
 var cam: InspectionCamera
 var hud: Hud
@@ -55,6 +56,10 @@ func _ready() -> void:
 	sound.name = "Soundscape"
 	add_child(sound)
 	sound.setup(station, director)
+	motion = AmbientMotion.new()
+	motion.name = "AmbientMotion"
+	add_child(motion)
+	motion.setup(station)
 	player = Player.new()
 	player.name = "Player"
 	add_child(player)
@@ -168,6 +173,7 @@ func set_scenario(i: int, instant := false) -> void:
 	life.name = "MarineLife"
 	add_child(life)
 	life.build(seabed, station.volumes, i)
+	life.visitor.connect(func(kind: String, pos: Vector3) -> void: sound.ocean_event(kind, pos))
 	shapes = Silhouettes.new()
 	shapes.name = "Events"
 	add_child(shapes)
@@ -375,6 +381,10 @@ func _do(action: String) -> void:
 		"work_lamp":
 			sound.play("foley/switch", at, -8.0)
 			director.toggle_work()
+		"tape":
+			sound.play("foley/button", at, -8.0)
+			var on := sound.toggle_tape()
+			hud.show_status("Tape: side A, the slow ones." if on else "Tape stopped.")
 		"coffee":
 			sound.play("foley/espresso", at, -4.0)
 			hud.show_status("Espresso. The one luxury on board.")
@@ -415,6 +425,7 @@ func _process(dt: float) -> void:
 		life.update(dt, view.global_position)
 	if shapes:
 		shapes.update(dt)
+	motion.update(dt, director.power, sound.tape_on)
 	sound.set_listener(view.global_position, camera_mode)
 	if camera_mode:
 		hud.camera_info(RigData.depth - view.global_position.y, cam.heading_deg(), _elapsed)
@@ -511,7 +522,7 @@ func _smoke() -> void:
 	for s in station.sounds:
 		if AssetResolver.shared().get_audio_variants(s.name).is_empty():
 			missing.append(s.name)
-	for n in ["foley/step", "foley/breaker", "structure/creak", "exterior/movement", "radio/static", "exterior/ocean_loop", "shallow/reef_loop", "hadal/resonance_loop", "hadal/settle", "hadal/knock", "foley/espresso", "rov/servo"]:
+	for n in ["foley/step", "foley/breaker", "structure/creak", "exterior/movement", "radio/static", "exterior/ocean_loop", "shallow/reef_loop", "hadal/resonance_loop", "hadal/settle", "hadal/knock", "foley/espresso", "rov/servo", "interior/tape_loop"]:
 		if AssetResolver.shared().get_audio_variants(n).is_empty():
 			missing.append(n)
 	ok.call(missing.is_empty(), "all sounds resolve (missing: %s)" % [missing])
@@ -604,6 +615,27 @@ func _smoke() -> void:
 		await _wait(0.5)
 		var sd := Scenario.get_data(i)
 		ok.call(seabed.scenario == i and seabed.get_node_or_null("Terrain") != null and is_equal_approx(env.volumetric_fog_density, sd.fog_density) and sun.visible == (i == Scenario.SHELF), "scenario %s builds (%s)" % [sd.key, sd.name])
+	# VP004: lived-in motion, tape, depth-appropriate life
+	ok.call(motion.fan_spin() > 0.9, "clip fan spins on mains power (%.2f)" % motion.fan_spin())
+	ok.call(station.pendulums.size() >= 6 and station.swayers.size() >= 1 and station.clock_hands.size() == 3, "hanging charms %d, swaying plants %d, clock hands %d" % [station.pendulums.size(), station.swayers.size(), station.clock_hands.size()])
+	var b0: Basis = (station.pendulums[0].node as Node3D).global_basis
+	await _wait(1.5)
+	ok.call(not (station.pendulums[0].node as Node3D).global_basis.is_equal_approx(b0), "hanging charms move")
+	director.start_blackout()
+	await _wait(4.0)
+	ok.call(motion.fan_spin() < 0.4, "fan coasts down in a blackout (%.2f)" % motion.fan_spin())
+	director.restore_power()
+	await _wait(4.0)
+	ok.call(sound.toggle_tape() and sound._tape.playing and sound._tape.stream != null, "cassette plays")
+	var r0: float = (station.tape_reels[0] as Node3D).rotation.z
+	await _wait(0.5)
+	ok.call(not is_equal_approx((station.tape_reels[0] as Node3D).rotation.z, r0), "tape reels turn")
+	ok.call(not sound.toggle_tape() and not sound._tape.playing, "cassette stops")
+	var want := {Scenario.SHELF: "whale", Scenario.DEEP: "shark", Scenario.HADAL: ""}
+	for i in [Scenario.SHELF, Scenario.HADAL, Scenario.DEEP]:
+		await set_scenario(i)
+		await _wait(0.3)
+		ok.call(life.visitor_kind() == want[i] and life.get_child_count() > 10, "scenario %s: life nodes %d, visitor '%s'" % [Scenario.get_data(i).key, life.get_child_count(), life.visitor_kind()])
 	shapes.trigger_random()
 	shapes.puff()
 	shapes.flash()
@@ -633,6 +665,14 @@ func _shots(dir: String) -> void:
 		["10_switchboard_workbench", Vector3(-0.2, 0.05, -3.0), -0.75, -0.2, ""],
 		["11_wet_porch_rov", Vector3(2.12, 0.05, 1.25), -PI * 0.5 + 0.25, -0.3, ""],
 		["12_trunk_from_lab", Vector3(-0.45, 0.05, 1.55), -PI * 0.5, -0.06, ""],
+		["14_quarters_bunny", Vector3(0.25, 0.05, -0.1), 0.97, -0.5, ""],
+		["15_quarters_fairy_lights", Vector3(0.4, 0.05, -2.5), 2.36, -0.32, ""],
+		["16_living_fan_and_plant", Vector3(-0.3, 0.05, -0.5), -0.6, -0.1, ""],
+		["17_tape_deck", Vector3(0.2, 0.05, -1.5), -1.06, -0.66, ""],
+		["18_dome_couch", Vector3(0.6, 0.05, 4.0), 2.72, -0.55, ""],
+		["19_dome_window_charms", Vector3(-0.45, 0.05, 4.55), PI + 0.25, 0.05, ""],
+		["21_control_desk", Vector3(0.0, 0.05, 3.9), PI * 0.5 + 0.1, -0.35, ""],
+		["22_workbench", Vector3(-0.1, 0.05, -3.0), 0.98, -0.6, ""],
 		["13_blackout_control", Vector3(0.2, 0.05, 2.6), PI - 0.04, -0.08, "blackout"],
 	]
 	for s in list:
@@ -673,6 +713,7 @@ func _shots(dir: String) -> void:
 		if sc == Scenario.DEEP:
 			shapes.trigger(2, 1.0)
 			shapes._t = shapes._dur * 0.45
+		life.visitor_pass(0.43)   # the whale / sixgill mid-pass (none in the trench)
 		await _wait(3.0)
 		get_viewport().get_texture().get_image().save_png(dir.path_join("20_dome_%s_%s.png" % [key, Scenario.get_data(sc).name.to_lower().replace(" ", "_")]))
 		print("shot dome ", key)

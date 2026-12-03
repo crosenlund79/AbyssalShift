@@ -204,6 +204,28 @@ func sphere(c: Vector3, r: float, finish: String, color: Color, seg: int = 16) -
 	lathe(Transform3D(Basis.IDENTITY, c), prof, finish, color, seg)
 
 
+## Ellipsoid (soft goods, plush, cushions): radii along the basis axes, with
+## correct normals (a scaled sphere through the transform stack would not).
+func ellipsoid(c: Vector3, radii: Vector3, finish: String, color: Color, basis := Basis.IDENTITY, seg: int = 16) -> void:
+	var st := _tool(finish)
+	var rings := maxi(4, seg / 2)
+	var pts := []
+	for i in rings + 1:
+		var th := PI * float(i) / rings
+		var row := []
+		for j in seg + 1:
+			var ph := TAU * float(j) / seg
+			var u := Vector3(sin(th) * cos(ph), -cos(th), sin(th) * sin(ph))
+			row.append([c + basis * (u * radii), (basis * (u / radii)).normalized(), Vector2(ph * radii.x, th * radii.y)])
+		pts.append(row)
+	var col := Color(color, 0.0)
+	for i in rings:
+		for j in seg:
+			var q := [pts[i][j], pts[i + 1][j], pts[i + 1][j + 1], pts[i][j + 1]]
+			for kk in [0, 2, 1, 0, 3, 2]:
+				_v(st, q[kk][0], q[kk][1], q[kk][2], col)
+
+
 ## Frame whose Y axis runs from a to b (for lathed parts).
 static func _frame(a: Vector3, b: Vector3) -> Transform3D:
 	var y := (b - a)

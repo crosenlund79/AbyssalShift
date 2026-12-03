@@ -47,8 +47,23 @@ float fbm(vec3 p) {
 	return s;
 }
 
+// VP004: sessile life bending in the bottom current (MultiMesh instances get
+// their own phase from their position). sway = metres of tip travel at
+// sway_h metres above the base; 0 = rigid.
+uniform float sway = 0.0;
+uniform float sway_h = 1.0;
+uniform vec2 current = vec2(0.8, 0.6);
+
 void vertex() {
 	v_obj = VERTEX;
+	if (sway > 0.0) {
+		float h = max(VERTEX.y, 0.0) / sway_h;
+		vec3 wp = MODEL_MATRIX[3].xyz;
+		float ph = wp.x * 0.37 + wp.z * 0.29;
+		float s = 0.6 + 0.4 * sin(TIME * 0.55 + ph) + 0.25 * sin(TIME * 1.7 + ph * 2.3 + VERTEX.y * 3.0);
+		vec3 push = vec3(current.x, 0.0, current.y) * s * sway * h * h;
+		VERTEX += inverse(mat3(MODEL_MATRIX)) * push;
+	}
 	v_wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 

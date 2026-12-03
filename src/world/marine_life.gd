@@ -5,6 +5,8 @@ extends Node3D
 ## snow around the viewer, and - rarely - something very large passing beyond
 ## the reach of the lights (Silhouettes, a separate child).
 
+signal visitor(kind: String, pos: Vector3)   ## a large animal passes close (sound cue)
+
 var seabed: Seabed
 var volumes: Array = []
 var scenario := Scenario.DEEP
@@ -13,6 +15,8 @@ var _solos: Array = []
 var _jellies: Array = []
 var _swarms: Array = []
 var _snow: GPUParticles3D
+var _kelp: Array = []
+var _visitor := {}          ## the depth's one large, recognisable animal on rare passes
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
 
@@ -24,17 +28,28 @@ func build(p_seabed: Seabed, p_volumes: Array, p_scenario: int = Scenario.DEEP) 
 	_rng.seed = 2024 + scenario
 	match scenario:
 		Scenario.SHELF:
-			_make_schools(_fish_mesh(0.3, Color(0.7, 0.74, 0.76), Color(0.92, 0.92, 0.88)), 7, 24, 3.5, 7.0)
-			_solo(_fish_mesh(0.95, Color(0.42, 0.36, 0.28), Color(0.62, 0.55, 0.45)), 0.95, 4, 2.5, 0.6)
-			_solo(_fish_mesh(0.45, Color(0.75, 0.55, 0.2), Color(0.9, 0.8, 0.55)), 0.45, 6, 6.0, 1.5)
+			# herring, saithe in the floodlit water off the bow, cod and
+			# redfish near the bottom, skates on the mud, drifting kelp torn
+			# loose in a storm, and now and then a minke whale
+			_make_schools(_fish_mesh(0.3, Color(0.7, 0.74, 0.76), Color(0.92, 0.92, 0.88)), 9, 24, 3.5, 7.0, [Vector3(0.0, 2.0, 11.0), Vector3(-10.0, 1.5, 17.0), Vector3(9.0, 0.5, 19.0), Vector3(-13.0, 0.0, -10.0), Vector3(3.0, -1.0, 25.0), Vector3(13.0, 2.5, 6.0), Vector3(-14.0, 3.0, 4.0), Vector3(0.0, 5.0, 15.0), Vector3(-5.0, 3.5, 22.0)])
+			_make_schools(_fish_mesh(0.55, Color(0.3, 0.36, 0.34), Color(0.7, 0.72, 0.68)), 3, 9, 5.0, 5.0, [Vector3(6.0, 1.0, 13.0), Vector3(-8.0, 0.5, 11.0), Vector3(2.0, 0.0, 20.0)])
+			_solo(_fish_mesh(0.95, Color(0.42, 0.36, 0.28), Color(0.62, 0.55, 0.45)), 0.95, 5, 2.5, 0.6)
+			_solo(_fish_mesh(0.45, Color(0.75, 0.55, 0.2), Color(0.9, 0.8, 0.55)), 0.45, 7, 6.0, 1.5)
+			_solo(_ray_mesh(), 1.5, 3, 1.8, 0.12, 3, 0.07)
 			_jellyfish(3, false)
+			_drift_kelp(9)
+			_make_visitor(_whale_mesh(), "whale", 8.0, 4, 0.9, 0.5, 1.6, Vector2(16.0, 30.0), Vector2(3.0, 8.0), 12.0, Vector2(60.0, 120.0))
 		Scenario.DEEP:
-			_make_schools(_fish_mesh(0.28, Color(0.62, 0.64, 0.66), Color(0.85, 0.85, 0.82)), 4, 16, 4.0, 7.0)
-			_solo(_fish_mesh(0.7, Color(0.45, 0.44, 0.42), Color(0.6, 0.58, 0.55)), 0.7, 6, 3.5, 0.35)
+			# a few lanternfish in the light, rattails hanging head-down over
+			# the ooze, glowing jellies, and rarely a sixgill shark
+			_make_schools(_fish_mesh(0.28, Color(0.62, 0.64, 0.66), Color(0.85, 0.85, 0.82)), 3, 14, 4.0, 7.0, [Vector3(1.0, 1.5, 12.0), Vector3(-10.0, 1.5, 17.0), Vector3(9.0, 0.5, 19.0)])
+			_solo(_grenadier_mesh(), 0.62, 8, 3.0, 0.45, 0, 0.62 * 0.09, 0.45)
 			_jellyfish(9, true)
+			_make_visitor(_sixgill_mesh(), "shark", 3.9, 0, 1.3, 0.16, 0.75, Vector2(7.0, 13.0), Vector2(0.8, 2.2), 25.0, Vector2(70.0, 140.0), 0.25)
 		Scenario.HADAL:
+			# the trench stays nearly empty: scavengers and snailfish only
 			_amphipods()
-			_solo(_snailfish_mesh(), 0.28, 5, 2.0, 0.25)
+			_solo(_snailfish_mesh(), 0.28, 8, 2.0, 0.25)
 			_jellyfish(2, true)
 	_marine_snow()
 
@@ -60,10 +75,11 @@ func _fish_mesh(len_m: float, c: Color, belly: Color) -> ArrayMesh:
 	return mesh
 
 
-func _make_schools(small: ArrayMesh, n_schools: int, per: int, spread: float, beat: float) -> void:
+func _make_schools(small: ArrayMesh, n_schools: int, per: int, spread: float, beat: float, centers: Array = []) -> void:
 	for s in small.get_surface_count():
-		small.surface_set_material(s, _creature_mat(0, 0.28, 9.0, 0.035))
-	var centers := [Vector3(-10.0, 1.5, 17.0), Vector3(9.0, 0.5, 19.0), Vector3(-13.0, 0.0, -10.0), Vector3(3.0, -1.0, 25.0), Vector3(13.0, 2.5, 6.0), Vector3(-14.0, 3.0, 4.0), Vector3(0.0, 5.0, 15.0)]
+		small.surface_set_material(s, _creature_mat(0, 0.28, beat + 2.0, 0.035))
+	if centers.is_empty():
+		centers = [Vector3(-10.0, 1.5, 17.0), Vector3(9.0, 0.5, 19.0), Vector3(-13.0, 0.0, -10.0), Vector3(3.0, -1.0, 25.0), Vector3(13.0, 2.5, 6.0), Vector3(-14.0, 3.0, 4.0), Vector3(0.0, 5.0, 15.0)]
 	for ci in n_schools:
 		var c: Vector3 = centers[ci % centers.size()]
 		var mm := MultiMesh.new()
@@ -83,16 +99,16 @@ func _make_schools(small: ArrayMesh, n_schools: int, per: int, spread: float, be
 
 
 ## Solitary fish cruising slow loops just above the bottom.
-func _solo(big: ArrayMesh, len_m: float, count: int, beat: float, above: float) -> void:
+func _solo(big: ArrayMesh, len_m: float, count: int, beat: float, above: float, mode: int = 0, amt: float = -1.0, pitch: float = 0.0) -> void:
 	for s in big.get_surface_count():
-		big.surface_set_material(s, _creature_mat(0, len_m, beat, len_m * 0.11))
+		big.surface_set_material(s, _creature_mat(mode, len_m, beat, len_m * 0.11 if amt < 0.0 else amt))
 	for i in count:
 		var mi := MeshInstance3D.new()
 		mi.mesh = big
 		mi.layers = Station.LAYER_EXT
 		add_child(mi)
 		var a := _rng.randf() * TAU
-		_solos.append({"n": mi, "c": Vector3(cos(a) * _rng.randf_range(8, 30), 0, sin(a) * _rng.randf_range(8, 30) + 8.0), "r": _rng.randf_range(5, 12), "w": _rng.randf_range(0.03, 0.06) * (2.0 if len_m < 0.5 else 1.0), "ph": _rng.randf() * TAU, "above": above})
+		_solos.append({"n": mi, "c": Vector3(cos(a) * _rng.randf_range(8, 30), 0, sin(a) * _rng.randf_range(8, 30) + 8.0), "r": _rng.randf_range(5, 12), "w": _rng.randf_range(0.03, 0.06) * (2.0 if len_m < 0.5 else 1.0), "ph": _rng.randf() * TAU, "above": above, "pitch": pitch})
 
 
 ## Hadal snailfish: pale, translucent-looking, tadpole-shaped.
@@ -241,7 +257,7 @@ func update(dt: float, cam_pos: Vector3) -> void:
 		c.y = seabed.height(c.x, c.z) + float(s.get("above", 0.35))
 		var tangent := Vector3(-sin(a), 0, cos(a))
 		var n: Node3D = s.n
-		n.global_transform = Transform3D(Basis.looking_at(-tangent, Vector3.UP), c)
+		n.global_transform = Transform3D(Basis.looking_at(-tangent, Vector3.UP) * Basis(Vector3.RIGHT, float(s.get("pitch", 0.0))), c)
 	for sw in _swarms:
 		var mm: MultiMesh = sw.mm
 		for i in mm.instance_count:
@@ -250,9 +266,201 @@ func update(dt: float, cam_pos: Vector3) -> void:
 			var p: Vector3 = sw.c + o + Vector3(sin(_t * 0.4 + i) * 0.6, 0, cos(_t * 0.33 + i * 0.7) * 0.6)
 			p.y = seabed.height(p.x, p.z) + 0.02 + hop
 			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _t * 0.5 + i), p))
+	for kp in _kelp:
+		var n: Node3D = kp.n
+		var p: Vector3 = kp.p + kp.v * _t
+		p.x = wrapf(p.x, -26.0, 26.0)
+		p.z = wrapf(p.z, -6.0, 34.0)
+		p.y = seabed.height(p.x, p.z) + float(kp.above) + sin(_t * 0.2 + kp.ph) * 0.4
+		n.position = p
+		n.rotation = Vector3(sin(_t * 0.13 + kp.ph) * 0.6, _t * float(kp.spin) + kp.ph, cos(_t * 0.11 + kp.ph) * 0.5)
+	_update_visitor(dt)
 	for j in _jellies:
 		var n: Node3D = j.n
 		var p: Vector3 = j.p + j.v * _t
 		p.y += sin(_t * 0.35 + j.ph) * 0.6
 		n.position = p
 		n.rotation = Vector3(sin(_t * 0.2 + j.ph) * 0.15, _t * 0.05, cos(_t * 0.17 + j.ph) * 0.15)
+
+
+# --- VP004: more life, chosen per depth -------------------------------------------
+
+## Skate gliding over the mud (wings undulate, mode 3).
+func _ray_mesh() -> ArrayMesh:
+	var m := VoxModel.new(Vector3(1.0, 0.16, 1.6), 0.025)
+	var c := Color(0.5, 0.43, 0.34)
+	m.ellipsoid(Vector3(0, 0.05, 0.15), Vector3(0.46, 0.03, 0.32), c, Vox.K_ORGANIC)
+	m.ellipsoid(Vector3(0, 0.05, 0.48), Vector3(0.1, 0.025, 0.16), c, Vox.K_ORGANIC)
+	m.ellipsoid(Vector3(0, 0.07, 0.12), Vector3(0.13, 0.04, 0.32), c * Color(0.9, 0.9, 0.9), Vox.K_ORGANIC)
+	m.capsule(Vector3(0, 0.06, -0.12), Vector3(0, 0.055, -0.72), 0.035, c, Vox.K_ORGANIC, 0.008)
+	for i in 7:
+		var a := i * 2.1
+		m.ellipsoid(Vector3(cos(a) * 0.25 * (0.4 + 0.1 * i), 0.072, 0.15 + sin(a) * 0.15), Vector3(0.03, 0.012, 0.03), Color(0.66, 0.6, 0.48), Vox.K_ORGANIC)
+	for s in [-1.0, 1.0]:
+		m.sphere(Vector3(s * 0.05, 0.08, 0.32), 0.016, Color(0.2, 0.18, 0.15), Vox.K_ORGANIC)
+	return m.build()
+
+
+## Grenadier (rattail): a big-eyed head, a body tapering to a whip tail.
+func _grenadier_mesh() -> ArrayMesh:
+	var m := VoxModel.new(Vector3(0.2, 0.2, 0.7), 0.01)
+	var c := Color(0.52, 0.5, 0.46)
+	m.ellipsoid(Vector3(0, 0.08, 0.19), Vector3(0.045, 0.055, 0.085), c, Vox.K_ORGANIC)
+	m.ellipsoid(Vector3(0, 0.07, 0.27), Vector3(0.02, 0.02, 0.04), c * Color(1.1, 1.1, 1.1), Vox.K_ORGANIC)
+	m.capsule(Vector3(0, 0.08, 0.12), Vector3(0, 0.08, -0.34), 0.045, c, Vox.K_ORGANIC, 0.003)
+	m.rbox(Vector3(0, 0.14, 0.06), Vector3(0.004, 0.035, 0.03), 0.003, c * Color(0.85, 0.85, 0.85), Vox.K_ORGANIC)
+	for s in [-1.0, 1.0]:
+		m.sphere(Vector3(s * 0.033, 0.095, 0.225), 0.02, Color(0.1, 0.12, 0.14), Vox.K_ORGANIC)
+	return m.build()
+
+
+## Torn kelp blades sinking from shallower water: ribbons with ruffled
+## edges and a scrap of stipe, two-sided, slowly tumbling.
+func _drift_kelp(count: int) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := 28
+	var L := 1.5
+	var rows := []
+	for i in n + 1:
+		var t := float(i) / n
+		var z := L * 0.5 - t * L
+		var w := 0.03 + 0.11 * sin(PI * pow(t, 0.7))
+		var ruffle := sin(t * 47.0) * 0.012 * smoothstep(0.1, 0.4, t)
+		rows.append([Vector3(-w, ruffle, z), Vector3(0, 0.004 * sin(t * 9.0), z), Vector3(w, -ruffle, z)])
+	var col := Color(0.38, 0.32, 0.13)
+	for side in [1.0, -1.0]:
+		for i in n:
+			for j in 2:
+				var q := [rows[i][j], rows[i][j + 1], rows[i + 1][j + 1], rows[i + 1][j]]
+				var e1: Vector3 = q[1] - q[0]
+				var e2: Vector3 = q[3] - q[0]
+				var nrm: Vector3 = e1.cross(e2).normalized() * float(side)
+				var order: Array = [0, 2, 1, 0, 3, 2] if float(side) > 0.0 else [0, 1, 2, 0, 2, 3]
+				for kk in order:
+					st.set_color(col)
+					st.set_normal(nrm)
+					st.add_vertex((q[kk] as Vector3) + nrm * 0.001)
+	var mesh := st.commit()
+	mesh.surface_set_material(0, _creature_mat(4, L, 1.4, 0.1))
+	(mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("shine", 0.15)
+	for i in count:
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.layers = Station.LAYER_EXT
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.set_instance_shader_parameter("phase", _rng.randf() * TAU)
+		mi.scale = Vector3.ONE * _rng.randf_range(0.7, 1.2)
+		add_child(mi)
+		var a := _rng.randf_range(-1.2, 1.2)
+		var r := _rng.randf_range(7.0, 24.0)
+		_kelp.append({"n": mi, "p": Vector3(sin(a) * r, 0, cos(a) * r + 4.0), "v": Vector3(_rng.randf_range(0.04, 0.12), 0, _rng.randf_range(-0.03, 0.03)), "above": _rng.randf_range(0.4, 3.0), "spin": _rng.randf_range(-0.05, 0.05), "ph": _rng.randf() * TAU})
+
+
+## Minke whale: pointed rostrum, white belly and flipper bands, a small
+## falcate dorsal fin far back, flukes beating up and down (mode 4).
+func _whale_mesh() -> ArrayMesh:
+	var dg := DensityGrid.around(Vector3(-2.2, -1.4, -4.6), Vector3(2.2, 1.4, 4.6), 0.11)
+	var top := Color(0.2, 0.22, 0.24)
+	var belly := Color(0.72, 0.72, 0.7)
+	dg.capsule(Vector3(0, 0, 2.6), Vector3(0, 0.05, -1.8), 0.8, top, Vox.K_ORGANIC, false, 0.55)
+	dg.ellipsoid(Vector3(0, -0.08, 3.0), Vector3(0.55, 0.42, 1.35), top, Vox.K_ORGANIC)
+	dg.ellipsoid(Vector3(0, -0.32, 1.2), Vector3(0.62, 0.42, 2.6), belly, Vox.K_ORGANIC)
+	dg.capsule(Vector3(0, 0.05, -1.8), Vector3(0, 0.1, -3.7), 0.5, top, Vox.K_ORGANIC, false, 0.14)
+	dg.ellipsoid(Vector3(0.0, 0.08, -3.95), Vector3(1.15, 0.07, 0.32), top, Vox.K_ORGANIC)
+	dg.ellipsoid(Vector3(0, 0.75, -1.45), Vector3(0.06, 0.3, 0.34), top, Vox.K_ORGANIC)
+	for s in [-1.0, 1.0]:
+		dg.ellipsoid(Vector3(s * 0.85, -0.42, 1.7), Vector3(0.6, 0.07, 0.2), belly, Vox.K_ORGANIC)
+	var mesh := SmoothMesher.build_mesh(dg, null)
+	return mesh
+
+
+## Bluntnose sixgill shark: broad blunt head, pale eyeshine, one dorsal fin
+## far back, a long upper tail lobe. Slow, heavy, entirely real.
+func _sixgill_mesh() -> ArrayMesh:
+	var dg := DensityGrid.around(Vector3(-1.0, -0.6, -2.6), Vector3(1.0, 0.8, 2.2), 0.06)
+	var c := Color(0.25, 0.22, 0.19)
+	var pale := Color(0.4, 0.36, 0.31)
+	dg.capsule(Vector3(0, 0, 1.2), Vector3(0, 0.02, -0.9), 0.36, c, Vox.K_ORGANIC, false, 0.24)
+	dg.ellipsoid(Vector3(0, -0.04, 1.5), Vector3(0.34, 0.22, 0.52), c, Vox.K_ORGANIC)
+	dg.ellipsoid(Vector3(0, -0.18, 0.8), Vector3(0.3, 0.16, 0.9), pale, Vox.K_ORGANIC)
+	dg.capsule(Vector3(0, 0.02, -0.9), Vector3(0, 0.12, -1.75), 0.22, c, Vox.K_ORGANIC, false, 0.07)
+	dg.capsule(Vector3(0, 0.12, -1.75), Vector3(0, 0.42, -2.45), 0.07, c, Vox.K_ORGANIC, false, 0.02)
+	dg.ellipsoid(Vector3(0, 0.02, -2.0), Vector3(0.03, 0.12, 0.2), c, Vox.K_ORGANIC)
+	dg.ellipsoid(Vector3(0, 0.33, -0.95), Vector3(0.03, 0.16, 0.16), c, Vox.K_ORGANIC)
+	for s in [-1.0, 1.0]:
+		dg.ellipsoid(Vector3(s * 0.42, -0.2, 0.75), Vector3(0.34, 0.03, 0.17), c, Vox.K_ORGANIC)
+		dg.ellipsoid(Vector3(s * 0.2, -0.2, -0.6), Vector3(0.16, 0.025, 0.1), c, Vox.K_ORGANIC)
+		dg.sphere(Vector3(s * 0.25, 0.03, 1.72), 0.045, Color(0.82, 0.86, 0.72), Vox.K_ORGANIC)
+	return SmoothMesher.build_mesh(dg, null)
+
+
+func _make_visitor(mesh: ArrayMesh, kind: String, len_m: float, mode: int, beat: float, amt: float, speed: float, dist: Vector2, above: Vector2, first: float, gap: Vector2, shine := 0.0) -> void:
+	var mat := _creature_mat(mode, len_m, beat, amt)
+	mat.set_shader_parameter("shine", shine)
+	for i in mesh.get_surface_count():
+		mesh.surface_set_material(i, mat)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.layers = Station.LAYER_EXT
+	mi.visible = false
+	mi.name = kind.capitalize()
+	add_child(mi)
+	_visitor = {"n": mi, "kind": kind, "speed": speed, "dist": dist, "above": above, "gap": gap, "next": first, "t": -1.0, "dur": 1.0, "cued": false}
+
+
+## Start a pass (or place one mid-pass, u in 0..1, for screenshots).
+func visitor_pass(u := 0.0) -> void:
+	if _visitor.is_empty():
+		return
+	var side := -1.0 if _rng.randf() < 0.5 else 1.0
+	var z := _rng.randf_range(_visitor.dist.x, _visitor.dist.y)
+	_visitor.p0 = Vector3(-side * 36.0, 0, z + _rng.randf_range(-4.0, 4.0))
+	_visitor.p1 = Vector3(side * 36.0, 0, z + _rng.randf_range(-4.0, 4.0))
+	_visitor.bend = Vector3(0, 0, _rng.randf_range(-5.0, 3.0))
+	_visitor.h = _rng.randf_range(_visitor.above.x, _visitor.above.y)
+	_visitor.dur = 72.0 / float(_visitor.speed)
+	_visitor.t = u * float(_visitor.dur)
+	_visitor.cued = u > 0.5
+	(_visitor.n as Node3D).visible = true
+	_update_visitor(0.0)
+
+
+func visitor_kind() -> String:
+	return String(_visitor.get("kind", ""))
+
+
+func visitor_active() -> bool:
+	return not _visitor.is_empty() and float(_visitor.t) >= 0.0
+
+
+func _visitor_at(u: float) -> Vector3:
+	var p: Vector3 = (_visitor.p0 as Vector3).lerp(_visitor.p1, u) + (_visitor.bend as Vector3) * sin(PI * u)
+	p.y = seabed.height(p.x, p.z) + float(_visitor.h) + sin(u * TAU) * 0.6
+	return p
+
+
+func _update_visitor(dt: float) -> void:
+	if _visitor.is_empty():
+		return
+	var n: Node3D = _visitor.n
+	if float(_visitor.t) < 0.0:
+		_visitor.next = float(_visitor.next) - dt
+		if float(_visitor.next) <= 0.0:
+			visitor_pass()
+		return
+	_visitor.t = float(_visitor.t) + dt
+	var u := float(_visitor.t) / float(_visitor.dur)
+	if u >= 1.0:
+		_visitor.t = -1.0
+		_visitor.next = _rng.randf_range(_visitor.gap.x, _visitor.gap.y)
+		n.visible = false
+		return
+	var p := _visitor_at(u)
+	var ahead := _visitor_at(minf(u + 0.01, 1.0)) - p
+	if ahead.length() > 0.001:
+		n.global_transform = Transform3D(Basis.looking_at(-ahead.normalized(), Vector3.UP), p)
+	if not _visitor.cued and u > 0.42:
+		_visitor.cued = true
+		visitor.emit(String(_visitor.kind), p)
+

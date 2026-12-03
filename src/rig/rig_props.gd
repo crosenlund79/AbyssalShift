@@ -34,6 +34,7 @@ const LED_W := Color(1.0, 0.95, 0.85)
 
 static var _cache := {}
 static var _label_font: Font
+static var _hand_font: Font
 
 
 static func label_font() -> Font:
@@ -45,13 +46,24 @@ static func label_font() -> Font:
 	return _label_font
 
 
+## Handwriting for notes and labels the operator wrote (Windows ships Ink
+## Free / Segoe Print; elsewhere a plain fallback).
+static func hand_font() -> Font:
+	if _hand_font == null:
+		var f := SystemFont.new()
+		f.font_names = PackedStringArray(["Ink Free", "Segoe Print", "Bradley Hand", "Comic Neue", "Comic Sans MS", "DejaVu Sans", "sans-serif"])
+		_hand_font = f
+	return _hand_font
+
+
 ## Instance a prop. Returns the root; meta "screens" (Array of MeshInstance3D
 ## faces with their display mode), "lamp" = true when it has lamp finishes.
 static func spawn(parent: Node3D, kind: String, xform: Transform3D, layer: int = 2) -> Node3D:
 	if not _cache.has(kind):
 		var k := MeshKit.new()
 		var d: Array = []
-		(RigProps as Script).call("_" + kind, k, d)
+		var lib: Script = RigProps if (RigProps as Script).has_method("_" + kind) else PersonalProps
+		lib.call("_" + kind, k, d)
 		_cache[kind] = [k.build(), d]
 	var entry: Array = _cache[kind]
 	var root := Node3D.new()
@@ -70,7 +82,7 @@ static func spawn(parent: Node3D, kind: String, xform: Transform3D, layer: int =
 				var l := Label3D.new()
 				l.text = dec[1]
 				l.transform = dec[2]
-				l.font = label_font()
+				l.font = hand_font() if dec.size() > 6 and dec[6] == "hand" else label_font()
 				l.font_size = dec[3]
 				l.pixel_size = 0.00045
 				l.modulate = dec[4]
@@ -1513,8 +1525,7 @@ static func _fold_table(k: MeshKit, d: Array) -> void:
 	for s in [-1.0, 1.0]:
 		k.tube(PackedVector3Array([Vector3(s * 0.3, 0.48, 0.05), Vector3(s * 0.3, 0.745, 0.5)]), 0.008, "chrome", STEEL, 6)
 	_mug(k, Vector3(0.12, 0.775, 0.48), Color(0.2, 0.35, 0.55))
-	k.box(Vector3(-0.12, 0.78, 0.38), Vector3(0.24, 0.01, 0.17), "plastic", BLACK, 0.008, Basis(Vector3.UP, -0.2))
-	k.box(Vector3(0.05, 0.778, 0.28), Vector3(0.14, 0.012, 0.2), "paper", Color(0.92, 0.9, 0.84), 0.002, Basis(Vector3.UP, 0.4))
+	k.box(Vector3(0.05, 0.778, 0.4), Vector3(0.14, 0.012, 0.2), "paper", Color(0.92, 0.9, 0.84), 0.002, Basis(Vector3.UP, 0.4))
 	# wall jump seat beside the table (folded down for use)
 	k.box(Vector3(0.62, 0.45, 0.25), Vector3(0.38, 0.06, 0.36), "leather", Color(0.42, 0.22, 0.14), 0.025)
 	k.box(Vector3(0.62, 0.41, 0.25), Vector3(0.38, 0.03, 0.36), "metal", DARK, 0.006)

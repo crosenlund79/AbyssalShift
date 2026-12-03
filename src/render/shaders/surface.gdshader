@@ -15,6 +15,10 @@ instance uniform float indicator_glow = 1.0;
 instance uniform float alarm_glow = 0.0;
 instance uniform vec4 tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 instance uniform float glow = 0.0;
+// VP004 foliage / soft hanging things: `sway` = reach in metres from the
+// object origin (0 = rigid); `wind` xyz = push in object space (m), w = flutter.
+instance uniform float sway = 0.0;
+instance uniform vec4 wind = vec4(0.0);
 
 varying vec3 v_obj;
 varying vec3 v_wn;
@@ -50,6 +54,15 @@ float fbm(vec3 p) {
 
 void vertex() {
 	v_obj = VERTEX;
+	if (sway > 0.0) {
+		float w = clamp(length(VERTEX) / sway, 0.0, 1.0);
+		w *= w;
+		float ph = dot(VERTEX, vec3(13.0, 9.0, 17.0));
+		vec3 push = wind.xyz * (0.75 + 0.25 * sin(TIME * 1.7 + ph * 0.2));
+		vec3 flutter = vec3(sin(TIME * 6.3 + ph), 0.5 * sin(TIME * 4.9 + ph * 1.3), cos(TIME * 5.7 + ph * 0.8)) * wind.w;
+		vec3 idle = vec3(sin(TIME * 0.9 + ph * 0.1), 0.0, cos(TIME * 0.7 + ph * 0.1)) * 0.004;
+		VERTEX += (push + flutter + idle) * w;
+	}
 	v_wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 

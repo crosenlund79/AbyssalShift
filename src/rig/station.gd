@@ -62,6 +62,12 @@ var tether: MeshInstance3D
 var tether_top := Vector3.ZERO              ## winch drum exit, in the porch's frame
 var rov_tether := Vector3.ZERO              ## tether point on the ROV, in the ROV's frame
 var radio_pos := Vector3.ZERO
+var fans: Array[Dictionary] = []        ## {head, blades, yaw0, sweep} (AmbientMotion)
+var pendulums: Array[Dictionary] = []   ## hanging things {node, len, react, yaw}
+var swayers: Array[Dictionary] = []     ## foliage meshes {mi} (sway in the shader)
+var tape_reels: Array[Node3D] = []
+var tape_pos := Vector3.ZERO
+var clock_hands: Array[Node3D] = []     ## hour, minute, second
 
 var _hull_in: ShaderMaterial
 var _hull_out: ShaderMaterial
@@ -82,6 +88,7 @@ func build() -> void:
 	_lab()
 	_living()
 	_engineering()
+	_lived_in()
 	_trunk()
 	_wet_porch()
 	_exterior()
@@ -569,6 +576,108 @@ func _engineering() -> void:
 	_sound("interior/machinery_loop", PIT + Vector3(0, -0.2, 0), -4.0, 2.5, 12.0)
 	_sound("interior/pump_loop", Vector3(-0.8, 0.8, -4.88), -9.0, 2.0, 9.0)
 	_sound("interior/vent_loop", Vector3(0.4, 2.1, -4.0), -14.0, 1.6, 8.0)
+
+
+# --- lived in (VP004) -------------------------------------------------------------------
+# One person has lived and worked here for months: their things, a little
+# untidy, and the small motion of air and objects (AmbientMotion).
+
+func _pendulum(parent: Node3D, kind: String, pivot: Vector3, len_m: float, yaw: float, react := 1.0) -> Node3D:
+	var n := _prop(parent, kind, pivot, rad_to_deg(yaw))
+	pendulums.append({"node": n, "len": len_m, "react": react, "yaw": yaw})
+	return n
+
+
+static func _yaw_to(dir: Vector3) -> float:
+	return rad_to_deg(atan2(dir.x, dir.z))
+
+
+func _lived_in() -> void:
+	# --- observation dome: a throw, a cushion and a book on the couch, a mug
+	# in a clamp-on holder, the thermos, a sighting log, charms at the window
+	var pc := Vector3(0, 0, BOW_Z)
+	_prop(self, "couch_things", Vector3(0, 0.008, BOW_Z - 0.25), 0.0)
+	var ca := 0.5
+	var rp := pc + Vector3(cos(ca) * 0.95, 0.42, sin(ca) * 0.95)
+	_prop(self, "rail_cup", rp, _yaw_to(-Vector3(cos(ca), 0, sin(ca))))
+	_prop(self, "thermos", Vector3(0.43, 0.008, BOW_Z - 0.5), 20.0)
+	var la := PI - 0.8
+	_prop(self, "sightings", pc + Vector3(cos(la) * 0.95, 0.42, sin(la) * 0.95), _yaw_to(-Vector3(cos(la), 0, sin(la))))
+	var lp := pc + Vector3(cos(PI - 0.3) * 0.95, 0.42, sin(PI - 0.3) * 0.95)
+	_pendulum(self, "charm_whale", lp + Vector3(0.22, 0.62, 0.05) + Vector3(-0.035, -0.006, 0.0), 0.16, 0.6, 1.0)
+	var ga := Vector3(-0.72, 1.97, BOW_Z - 0.2)
+	var gb := Vector3(0.72, 1.97, BOW_Z - 0.2)
+	var sag := 0.1
+	var gk := MeshKit.new()
+	gk.cable(ga, gb, sag, 0.0016, "fabric", Color(0.7, 0.6, 0.45), 20)
+	for e in [ga, gb]:
+		var out := Vector3(e.x, e.y - AXIS, 0).normalized()
+		gk.box(e + out * 0.035, Vector3(0.025, 0.025, 0.03), "metal", RigProps.DARK, 0.004, Basis(Vector3.BACK, atan2(out.y, out.x) - PI * 0.5))
+		gk.torus(e, Vector3.BACK, 0.006, 0.0018, "metal", RigProps.STEEL, 10, 4)
+	_mesh(self, gk.build(), Vector3.ZERO, LAYER_INT)
+	var kinds := ["charm_bell", "charm_shell", "charm_float", "charm_whale", "charm_key"]
+	var lens := [0.12, 0.14, 0.26, 0.17, 0.24]
+	for i in kinds.size():
+		var t: float = [0.14, 0.31, 0.5, 0.68, 0.86][i]
+		var pv: Vector3 = ga.lerp(gb, t) + Vector3(0, -sag * 4.0 * t * (1.0 - t), 0)
+		_pendulum(self, kinds[i], pv, lens[i], 0.4 * i - 0.6, 1.2)
+	# --- quarters: the bunny, slippers, a book face down, fairy lights,
+	# the crates of letters and books, a hoodie on the frame, a water bottle
+	_prop(self, "bunny", Vector3(-0.97, 0.705, -0.93), 72.0, Vector3.ZERO, LAYER_INT, -10.0)
+	_prop(self, "slippers", Vector3(-0.3, 0.0, -1.25), 84.0)
+	_prop(self, "open_book", Vector3(-0.78, 0.712, -1.65), 28.0)
+	_prop(self, "crates", Vector3(-1.05, 0.0, -0.2), 90.0, Vector3(0.4, 0.62, 0.3))
+	_prop(self, "hoodie", Vector3(-1.12, 1.56, FRAMES[1] - 0.1), 180.0)
+	_prop(self, "bottle", Vector3(-0.46, 0.0, -0.62), 0.0)
+	var fk := MeshKit.new()
+	var hooks := [Vector3(-1.06, 1.82, -0.5), Vector3(-1.07, 1.84, -1.1), Vector3(-1.07, 1.84, -1.7), Vector3(-1.06, 1.82, -2.3)]
+	for i in hooks.size() - 1:
+		var a: Vector3 = hooks[i]
+		var b: Vector3 = hooks[i + 1]
+		fk.cable(a, b, 0.07, 0.0014, "rubber", Color(0.1, 0.1, 0.1), 16)
+		for j in 6:
+			var t := (j + 0.5) / 6.0
+			var p := a.lerp(b, t) + Vector3(0, -0.07 * 4.0 * t * (1.0 - t) - 0.002, 0)
+			fk.cyl(p, p + Vector3(0, -0.011, 0), 0.0042, "plastic", Color(0.12, 0.12, 0.12), 8)
+			fk.sphere(p + Vector3(0, -0.019, 0), 0.0085, "glow", Color(1.0, 0.66, 0.3), 10)
+	for h in hooks:
+		fk.cyl(h, h + Vector3(-0.05, 0.03, 0), 0.003, "metal", RigProps.STEEL, 6)
+	var fairy := _mesh(self, fk.build(), Vector3.ZERO, LAYER_INT)
+	fairy.name = "FairyLights"
+	fairy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	interior_lamps.append(fairy)
+	var fl := _light(self, Vector3(-0.8, 1.6, -1.4), Color(1.0, 0.6, 0.3), 0.3, 2.2)
+	fl.light_specular = 0.3
+	# --- living: clip fan on the bulkhead, the hanging pothos it stirs, the
+	# wall clock, the cassette deck and its tapes, a towel at the galley
+	var fb := _prop(self, "fan_bracket", Vector3(0.86, 1.72, BULKHEAD_Z + 0.072), 0.0)
+	var head := RigProps.spawn(fb, "fan_head", Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.11)), LAYER_INT)
+	head.rotation = Vector3(0.22, -0.45, 0.0)
+	var blades := RigProps.spawn(head, "fan_blades", Transform3D(Basis.IDENTITY, Vector3(0, 0.07, 0.035)), LAYER_INT)
+	fans.append({"head": head, "blades": blades, "yaw0": -0.45, "sweep": 0.55})
+	_sound("interior/vent_loop", Vector3(0.86, 1.72, BULKHEAD_Z + 0.25), -21.0, 0.6, 4.0)
+	var pot := Vector3(0.78, 1.66, -1.55)
+	_prop(self, "plant_hanger", pot, 20.0)
+	var plant := _prop(self, "pothos", pot, 20.0)
+	var pm := RigProps.mesh_of(plant)
+	pm.set_instance_shader_parameter("sway", 0.6)
+	swayers.append({"mi": pm})
+	var clock := _prop(self, "clock", Vector3(-0.86, 1.62, BULKHEAD_Z + 0.07), 0.0)
+	for i in 3:
+		clock_hands.append(RigProps.spawn(clock, ["clock_hour", "clock_minute", "clock_second"][i], Transform3D(Basis.IDENTITY, Vector3(0, 0, 0.034 + i * 0.002)), LAYER_INT))
+	var bx := _prop(self, "boombox", Vector3(1.06, 0.775, -1.96), -90.0)
+	for x in [-0.024, 0.024]:
+		tape_reels.append(RigProps.spawn(bx, "tape_hub", Transform3D(Basis.IDENTITY, Vector3(x, 0.091, 0.0625)), LAYER_INT))
+	tape_pos = bx.position + Vector3(0, 0.12, 0)
+	_prop(self, "cassettes", Vector3(0.88, 0.775, -2.06), -76.0)
+	_prop(self, "galley_towel", Vector3(1.28, 0, -0.55), -90.0)
+	_interact(tape_pos, "Cassette deck: play / stop the tape", "tape", 0.22)
+	# --- control and workshop: mugs, notes, a screwdriver, the pressure log;
+	# a toolbox left open, gloves, a multimeter on leads, a rag, a note
+	_prop(self, "desk_rov", Vector3(-1.27, 0, 4.2), 90.0)
+	_prop(self, "desk_sys", Vector3(1.27, 0, 4.15), -90.0)
+	_prop(self, "bench_clutter", Vector3(-1.29, 0, -3.7), 90.0)
+	_prop(self, "toolbox", Vector3(-0.72, 0.0, -3.15), 90.0)
 
 
 # --- starboard trunk and the wet porch ------------------------------------------------------
