@@ -6,7 +6,7 @@ extends RefCounted
 ##   tear - long-term degradation; only a replacement part resets it. Tear
 ##          never causes a breakdown by itself, it only speeds up wear.
 ## Replacement parts are ordered, arrive after an in-game delivery window
-## (free for now) and are installed by the player. No random failures:
+## (O002: paid, carried by the supply transport) and are installed by the player. No random failures:
 ## everything follows from the rates and thresholds in config/operation.cfg.
 
 const IDS_GEO := ["heat_exchanger", "power_tether", "rov", "rov_tether", "scrubber"]
@@ -89,11 +89,13 @@ func service(id: String) -> float:
 
 
 ## Order a replacement part; false if one is already ordered or on board.
-func order(id: String, now_min: float) -> bool:
+## `due` (game minutes): when it arrives - O002 passes the sailing it joins;
+## otherwise the configured delivery window applies.
+func order(id: String, now_min: float, due := -1.0) -> bool:
 	var it: Dictionary = items[id]
 	if float(it.due) >= 0.0 or it.part:
 		return false
-	it.due = now_min + float(it.cfg.delivery_days) * 1440.0
+	it.due = due if due >= 0.0 else now_min + float(it.cfg.delivery_days) * 1440.0
 	return true
 
 

@@ -13,8 +13,9 @@ const ABYSSAL := 2   ## 6,000 m abyssal plain (Operation 001; replaced Challenge
 
 const DATA := [
 	{
-		"key": "A", "name": "CONTINENTAL SHELF", "depth": 100.0, "temp": 11.4,
-		"site": "A1", "pos": "N 58 12.4  E 004 51.9", "sonar": 100,
+		"key": "A", "name": "CONTINENTAL SHELF", "depth": 100.0, "temp": 18.6,
+		"area": "Hachijō-jima shelf", "area_jp": "八丈島 陸棚",
+		"site": "A1", "pos": "N 33 07.8  E 139 46.2", "sonar": 100,
 		"fog_density": 0.04, "fog_albedo": Color(0.42, 0.72, 0.72), "fog_emission": Color(0.012, 0.06, 0.07),
 		"depth_fog": 0.02, "fog_color": Color(0.01, 0.07, 0.085),
 		"ambient": Color(0.2, 0.42, 0.46), "ambient_energy": 0.7, "exposure": 1.05,
@@ -24,8 +25,9 @@ const DATA := [
 		"event_gap": Vector2(45.0, 110.0),
 	},
 	{
-		"key": "B", "name": "DEEP OCEAN", "depth": 1512.0, "temp": 3.6,
-		"site": "B2", "pos": "N 12 31.8  W 041 07.2", "sonar": 100,
+		"key": "B", "name": "DEEP OCEAN", "depth": 1512.0, "temp": 2.9,
+		"area": "Myōjin Knoll caldera", "area_jp": "明神海丘",
+		"site": "B2", "pos": "N 32 06.4  E 139 52.1", "sonar": 100,
 		"fog_density": 0.03, "fog_albedo": Color(0.62, 0.8, 0.85), "fog_emission": Color(0.0, 0.004, 0.007),
 		"depth_fog": 0.011, "fog_color": Color(0.0, 0.006, 0.01),
 		"ambient": Color(0.05, 0.075, 0.09), "ambient_energy": 0.32, "exposure": 1.15,
@@ -36,7 +38,8 @@ const DATA := [
 	},
 	{
 		"key": "C", "name": "ABYSSAL PLAIN", "depth": 5940.0, "temp": 1.4,
-		"site": "C3", "pos": "N 13 52.6  W 131 18.4", "sonar": 100,
+		"area": "Izu-Ogasawara Trench, western rim", "area_jp": "伊豆・小笠原海溝",
+		"site": "C3", "pos": "N 30 41.5  E 142 08.9", "sonar": 100,
 		"fog_density": 0.02, "fog_albedo": Color(0.65, 0.72, 0.78), "fog_emission": Color(0.0, 0.0, 0.0),
 		"depth_fog": 0.014, "fog_color": Color(0.0, 0.0, 0.0),
 		"ambient": Color(0.04, 0.05, 0.06), "ambient_energy": 0.22, "exposure": 1.2,

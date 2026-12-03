@@ -42,15 +42,15 @@ func build(p_seabed: Seabed, p_volumes: Array, p_scenario: int = Scenario.DEEP) 
 	_encounters = GameConfig.wildlife(key, "encounters")
 	match scenario:
 		Scenario.SHELF:
-			# herring, saithe in the floodlit water off the bow, cod and
-			# redfish near the bottom, skates on the mud, drifting kelp torn
-			# loose in a storm, and now and then a minke whale
+			# O002 (Izu shelf): jack mackerel and amberjack in the floodlit
+			# water, red tilefish and alfonsino near the bottom, stingrays on
+			# the mud, drifting kelp, and now and then a Bryde's whale
 			_tag = "herring"
-			_make_schools(_fish_mesh(0.3, Color(0.7, 0.74, 0.76), Color(0.92, 0.92, 0.88)), 9, 24, 3.5, 7.0, [Vector3(0.0, 2.0, 11.0), Vector3(-10.0, 1.5, 17.0), Vector3(9.0, 0.5, 19.0), Vector3(-13.0, 0.0, -10.0), Vector3(3.0, -1.0, 25.0), Vector3(13.0, 2.5, 6.0), Vector3(-14.0, 3.0, 4.0), Vector3(0.0, 5.0, 15.0), Vector3(-5.0, 3.5, 22.0)])
+			_make_schools(_fish_mesh(0.3, Color(0.52, 0.64, 0.62), Color(0.92, 0.92, 0.86)), 9, 24, 3.5, 7.0, [Vector3(0.0, 2.0, 11.0), Vector3(-10.0, 1.5, 17.0), Vector3(9.0, 0.5, 19.0), Vector3(-13.0, 0.0, -10.0), Vector3(3.0, -1.0, 25.0), Vector3(13.0, 2.5, 6.0), Vector3(-14.0, 3.0, 4.0), Vector3(0.0, 5.0, 15.0), Vector3(-5.0, 3.5, 22.0)])
 			_tag = "saithe"
-			_make_schools(_fish_mesh(0.55, Color(0.3, 0.36, 0.34), Color(0.7, 0.72, 0.68)), 3, 9, 5.0, 5.0, [Vector3(6.0, 1.0, 13.0), Vector3(-8.0, 0.5, 11.0), Vector3(2.0, 0.0, 20.0)])
+			_make_schools(_fish_mesh(0.55, Color(0.34, 0.44, 0.48), Color(0.86, 0.84, 0.66)), 3, 9, 5.0, 5.0, [Vector3(6.0, 1.0, 13.0), Vector3(-8.0, 0.5, 11.0), Vector3(2.0, 0.0, 20.0)])
 			_tag = "cod"
-			_solo(_fish_mesh(0.95, Color(0.42, 0.36, 0.28), Color(0.62, 0.55, 0.45)), 0.95, 5, 2.5, 0.6)
+			_solo(_fish_mesh(0.6, Color(0.78, 0.42, 0.38), Color(0.93, 0.76, 0.66)), 0.6, 5, 2.5, 0.6)
 			_tag = ""
 			_solo(_fish_mesh(0.45, Color(0.75, 0.55, 0.2), Color(0.9, 0.8, 0.55)), 0.45, 7, 6.0, 1.5)
 			_tag = "thornback_ray"
@@ -105,6 +105,8 @@ func _fish_mesh(len_m: float, c: Color, belly: Color) -> ArrayMesh:
 
 func _make_schools(small: ArrayMesh, n_schools: int, per: int, spread: float, beat: float, centers: Array = []) -> void:
 	n_schools = _scaled(n_schools)
+	if _tag == "":   # O002 A2: decorative schools only; research species keep their numbers
+		per = maxi(4, int(per * float(GraphicsSettings.value("school"))))
 	for s in small.get_surface_count():
 		small.surface_set_material(s, _creature_mat(0, 0.28, beat + 2.0, 0.035))
 	if centers.is_empty():
@@ -220,7 +222,7 @@ func _marine_snow() -> void:
 	_snow = GPUParticles3D.new()
 	_snow.name = "MarineSnow"
 	var sd := Scenario.get_data(scenario)
-	_snow.amount = sd.snow
+	_snow.amount = maxi(200, int(sd.snow * float(GraphicsSettings.value("decor"))))
 	_snow.lifetime = 24.0
 	_snow.preprocess = 24.0
 	_snow.local_coords = false

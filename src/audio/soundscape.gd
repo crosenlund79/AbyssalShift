@@ -9,7 +9,7 @@ extends Node
 ## calls play from the comms set with subtitles. Every sound resolves through
 ## AssetResolver (custom/audio overrides, else the packaged recordings).
 
-signal subtitle(text: String, seconds: float)
+signal subtitle(speaker: String, text: String, seconds: float, label: String)
 
 const RADIO_LINES := [
 	"Haldane Station, this is Meridian topside. Comms check, how do you read? Over.",
@@ -31,6 +31,7 @@ var _ocean: AudioStreamPlayer
 var _alarm: AudioStreamPlayer3D
 var _radio: AudioStreamPlayer3D
 var _radio_queue: Array = []
+var _office: AudioStreamPlayer3D   ## Japanese office chatter under topside lines (owner-supplied recordings)
 var _radio_index := 0
 var _next_radio := 28.0
 var _next_creak := 6.0
@@ -94,6 +95,15 @@ func setup(p_station: Station, p_director: LightingDirector) -> void:
 	station.add_child(_radio)
 	_radio.global_position = station.radio_pos
 	_radio.finished.connect(_radio_next)
+	# O002: the operations office behind topside's transmissions: Japanese
+	# chatter from radio/jp_office recordings (custom/audio/radio/jp_office*.
+	# ogg / wav), far under the voice, randomized; silent without recordings
+	_office = AudioStreamPlayer3D.new()
+	_office.bus = "Radio"
+	_office.unit_size = 3.5
+	_office.max_distance = 30.0
+	station.add_child(_office)
+	_office.global_position = station.radio_pos
 	# the operator's cassette deck (battery powered: it plays on in a blackout)
 	_tape = AudioStreamPlayer3D.new()
 	_tape.stream = _loop("interior/tape_loop")
@@ -283,7 +293,7 @@ func radio_call() -> void:
 	var i := _radio_index % RADIO_LINES.size()
 	_radio_index += 1
 	_radio_queue = [res.get_audio("radio/static"), res.get_audio_variant("radio/topside", i), res.get_audio("radio/static")]
-	subtitle.emit(("TOPSIDE (ACOUSTIC LINK, %.0f S DELAY): " % (RigData.depth / 1500.0 * 2.0) if scenario != Scenario.SHELF else "TOPSIDE: ") + RADIO_LINES[i], 9.0)
+	subtitle.emit("TOPSIDE", RADIO_LINES[i], 9.0, ("TOPSIDE  ·  acoustic link, %.0f s delay" % (RigData.depth / 1500.0 * 2.0)) if scenario != Scenario.SHELF else "TOPSIDE")
 	RigData.log_line("RX " + RADIO_LINES[i].substr(0, 42) + "...")
 	if scenario == Scenario.ABYSSAL:
 		_radio_queue.push_front(res.get_audio("radio/static"))
@@ -301,6 +311,45 @@ func _radio_next() -> void:
 	_radio.stream = s
 	_radio.volume_db = -2.0 if _radio_queue.size() == 1 else -9.0
 	_radio.play()
+	if _radio_queue.size() == 1:
+		_office_chatter(s.get_length() + 0.6)
+	elif _radio_queue.is_empty():
+		_office.stop()
+
+
+## O002 D: a text-only topside message (no new voice recordings): a burst
+## of static on the acoustic link, the subtitle, and the office layer under
+## it for a few seconds.
+func topside_message(text: String) -> void:
+	subtitle.emit("TOPSIDE", text, 10.0, ("TOPSIDE  ·  acoustic link, %.0f s delay" % (RigData.depth / 1500.0 * 2.0)) if scenario != Scenario.SHELF else "TOPSIDE")
+	RigData.log_line("RX " + text.substr(0, 42) + "...")
+	var st := res.get_audio("radio/static")
+	if st and not _radio.playing:
+		_radio.stream = st
+		_radio.volume_db = -9.0
+		_radio.play()
+	_office_chatter(7.0)
+	get_tree().create_timer(7.5).timeout.connect(func() -> void:
+		if not _radio.playing or _radio_queue.is_empty():
+			_office.stop())
+
+
+## The office layer for one transmission: a random recording from a random
+## point, well below the foreground voice (no subtitles: background only).
+func _office_chatter(seconds: float) -> void:
+	var v := res.get_audio_variants("radio/jp_office")
+	if v.is_empty():
+		return
+	var st: AudioStream = v[_rng.randi_range(0, v.size() - 1)]
+	_office.stream = st
+	_office.volume_db = GameConfig.num("audio", "office_chatter_db", -16.0)
+	var room := maxf(0.0, st.get_length() - seconds)
+	_office.play(_rng.randf_range(0.0, room))
+
+
+## Whether the office layer is playing (verification).
+func office_playing() -> bool:
+	return _office.playing
 
 
 func set_listener(pos: Vector3, is_outside: bool) -> void:

@@ -23,7 +23,10 @@ const R := 1.5                ## pressure hull inner radius
 const R_OUT := 1.62           ## outer skin
 const AXIS := 0.85            ## hull axis height above the deck
 const AFT_Z := -5.4           ## aft bulkhead (hemispherical end cap behind it)
-const BOW_Z := 5.6            ## viewport seat (equator of the viewport sphere)
+const BOW_Z := 6.8            ## viewport seat (equator of the viewport sphere); O002: +1.2 m for the deck lock
+const LOCK_A := 5.05          ## O002 observation deck: aft hatch bulkhead (control | lock)
+const LOCK_B := 5.95          ## forward hatch bulkhead (lock | observation deck)
+const LID_R := 1.92           ## exterior clamshell shutters around the viewport
 const VP_IN := 1.35           ## viewport inner radius: 200 mm laminate
 const VP_OUT := 1.55
 const FRAMES := [3.0, 0.2]    ## open web frames: control | lab | living
@@ -68,6 +71,15 @@ var swayers: Array[Dictionary] = []     ## foliage meshes {mi} (sway in the shad
 var tape_reels: Array[Node3D] = []
 var tape_pos := Vector3.ZERO
 var clock_hands: Array[Node3D] = []     ## hour, minute, second
+var breaker_handle: Node3D              ## supplemental power breaker (rotation.z: 0 on, BREAKER_OFF off)
+var breaker_lamp: GeometryInstance3D    ## green = connected, red = disconnected
+const BREAKER_OFF := 2.0
+var deck_hatches: Array[Node3D] = []   ## aft, forward (rotation.y: 0 shut, HATCH_OPEN open)
+var shutter_lids: Array[Node3D] = []   ## upper, lower (rotation.x: 0 shut, -/+ PI/2 open)
+const HATCH_OPEN := -1.66
+var launch_status: Label3D             ## status window of the ROV launch / recovery panel
+var logistics_status: Label3D          ## O002 D: status window of the logistics panel
+var _crates: Array[Node3D] = []        ## O002 D: delivered crates in the wet porch
 
 var _hull_in: ShaderMaterial
 var _hull_out: ShaderMaterial
@@ -279,7 +291,7 @@ func _pressure_hull() -> void:
 	var z := AFT_Z + 0.5
 	while z < BOW_Z - 0.4:
 		var near_web := false
-		for fz in FRAMES + [BULKHEAD_Z]:
+		for fz in FRAMES + [BULKHEAD_Z, LOCK_A, LOCK_B]:
 			if absf(z - fz) < 0.2:
 				near_web = true
 		var at_trunk := absf(z - DOOR_Z) < 0.6   # the trunk cuts through both skins here
@@ -335,6 +347,8 @@ func _pressure_hull() -> void:
 	for fz in FRAMES:
 		_web_frame(fz, "open")
 	_web_frame(BULKHEAD_Z, "door")
+	_web_frame(LOCK_A, "door")
+	_web_frame(LOCK_B, "door")
 	_web_frame(AFT_Z, "closed")
 	# collisions: deck, hull sides (with the trunk opening), aft bulkhead
 	_collide_box(Vector3(0, -0.1, (AFT_Z + BOW_Z) * 0.5), Vector3(hw * 2.0 + 0.4, 0.2, L))
@@ -445,7 +459,7 @@ func _viewport() -> void:
 	# warm LED cove; one couch on its pedestal facing the sea
 	var pk := MeshKit.new()
 	var pc := Vector3(0, 0, BOW_Z)
-	pk.cyl(pc + Vector3(0, -0.03, 0), pc + Vector3(0, 0.008, 0), 1.03, "metal", Color(0.36, 0.37, 0.36), 48, 0.004)
+	pk.cyl(pc + Vector3(0, -0.03, 0), pc + Vector3(0, 0.008, 0), BOW_Z - LOCK_B - 0.08, "metal", Color(0.36, 0.37, 0.36), 48, 0.004)
 	var rail := PackedVector3Array()
 	for i in 25:
 		var a := lerpf(0.3, PI - 0.3, i / 24.0)
@@ -495,6 +509,108 @@ func _viewport() -> void:
 		_collide_box(Vector3(s * 1.02, 1.2, BOW_Z + 0.5), Vector3(0.2, 2.4, 1.0))
 	volumes.append({"a": Vector3(0, AXIS, BOW_Z - 0.1), "b": Vector3(0, AXIS, BOW_Z + VP_OUT + 0.05), "r": VP_OUT + 0.05})
 	_sound("exterior/dome_loop", Vector3(0, 1.3, BOW_Z + 0.8), -8.0, 2.5, 9.0, "Interior")
+	_deck_lock()
+	_shutters()
+
+
+## O002 A3: the isolation lock between the control room and the observation
+## deck, with two interlocked hatches (ObservationDeck runs them).
+func _deck_lock() -> void:
+	var leaf := Color(0.56, 0.58, 0.56)
+	for i in 2:
+		var z: float = LOCK_A - 0.1 if i == 0 else LOCK_B + 0.1
+		var side := 1.0 if i == 0 else -1.0   # hinge: starboard (aft hatch), port (forward hatch)
+		var h := Node3D.new()
+		h.name = "DeckHatch%d" % i
+		h.position = Vector3(side * 0.49, 0.0, z)
+		add_child(h)
+		var k := MeshKit.new()
+		var cx := -side * 0.49
+		k.box(Vector3(cx, 0.98, 0), Vector3(0.96, 1.9, 0.06), "paint", leaf, 0.03)
+		for f in [-1.0, 1.0]:
+			k.box(Vector3(cx, 0.98, f * 0.035), Vector3(0.84, 1.76, 0.012), "paint", leaf * Color(0.93, 0.93, 0.93), 0.01)
+			k.cyl(Vector3(cx, 1.05, f * 0.04), Vector3(cx, 1.05, f * 0.08), 0.012, "metal", RigProps.STEEL, 10)
+			k.torus(Vector3(cx, 1.05, f * 0.085), Vector3(0, 0, f), 0.11, 0.012, "metal", RigProps.RED, 20, 6)
+			k.box(Vector3(cx, 1.62, f * 0.045), Vector3(0.3, 0.2, 0.01), "plastic", Color(0.08, 0.1, 0.11), 0.004)   # small port
+		for y in [0.35, 1.6]:
+			k.hinge(Vector3(0, y + 0.12, 0), Vector3(0, y - 0.12, 0), 0.02)
+		_mesh(h, k.build(), Vector3.ZERO, LAYER_INT)
+		var b := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(0.96, 1.9, 0.08)
+		cs.shape = bx
+		cs.position = Vector3(cx, 0.98, 0)
+		b.add_child(cs)
+		h.add_child(b)
+		deck_hatches.append(h)
+		_interact(Vector3(0, 1.05, z + (-0.06 if i == 0 else 0.06)), ["Observation deck lock: aft hatch", "Observation deck lock: forward hatch"][i], "hatch:%d" % i, 0.42)
+	_sign(self, "OBSERVATION DECK  観測室  ·  INTERLOCKED HATCHES", Vector3(0, 2.12, LOCK_A - 0.13), 180.0, 30)
+	_sign(self, "ONE HATCH AT A TIME  ·  片側ずつ開放", Vector3(0, 2.12, LOCK_B - 0.13), 180.0, 26)
+	_sign(self, "CONTROL  制御室", Vector3(0, 2.12, LOCK_B + 0.17), 0.0, 30)
+	_light(self, Vector3(0, 2.0, (LOCK_A + LOCK_B) * 0.5), NEUTRAL, 0.25, 1.6)
+
+
+## O002 A3: exterior clamshell shutters (upper and lower lid) on a sphere
+## around the viewport, hinged on the horizontal axis through its centre:
+## open, the lids fold back over and under the hull. Pressure compensation
+## acts on the viewport structure and its ring; the deck stays at one
+## atmosphere (fiction only: nothing is simulated).
+func _shutters() -> void:
+	for i in 2:
+		var lid := Node3D.new()
+		lid.name = ["ShutterUpper", "ShutterLower"][i]
+		lid.position = DOME_C
+		add_child(lid)
+		var sgn := 1.0 if i == 0 else -1.0
+		lid.add_child(_lid_mesh(sgn))
+		shutter_lids.append(lid)
+
+
+func _lid_mesh(sgn: float) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var na := 36
+	var ne := 12
+	for face in 2:   # 0 outside (paint), 1 inside (dark)
+		var r := LID_R + (0.04 if face == 0 else 0.0)
+		for ia in na:
+			for ie in ne:
+				var q := []
+				for d in [[0, 0], [1, 0], [1, 1], [0, 1]]:
+					var a := lerpf(-PI * 0.5, PI * 0.5, float(ia + d[0]) / na)
+					var e := sgn * lerpf(0.0, PI * 0.5 - 0.02, float(ie + d[1]) / ne)
+					q.append(Vector3(sin(a) * cos(e), sin(e), cos(a) * cos(e)))
+				var tri := [q[0], q[1], q[2], q[0], q[2], q[3]]
+				if (face == 0) == (sgn < 0.0):
+					tri = [q[0], q[2], q[1], q[0], q[3], q[2]]
+				for v in tri:
+					st.set_normal(v if face == 0 else -v)
+					st.set_color(Color(0.74, 0.7, 0.58) if face == 0 else Color(0.16, 0.17, 0.17))
+					st.add_vertex(v * r)
+	st.generate_tangents()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED   # two sheets 4 cm apart: each side sees its own
+	m.roughness = 0.7
+	m.metallic = 0.3
+	mi.material_override = m
+	mi.layers = LAYER_INT | LAYER_EXT
+	var rim := MeshKit.new()   # edge stiffener along the meeting edge and the hinge bosses
+	var edge := PackedVector3Array()
+	for ia in 37:
+		var a := lerpf(-PI * 0.5, PI * 0.5, float(ia) / 36.0)
+		edge.append(Vector3(sin(a), 0.0, cos(a)) * (LID_R + 0.02))
+	rim.tube(edge, 0.035, "paint", RigProps.YELLOW, 6)
+	for s in [-1.0, 1.0]:
+		rim.cyl(Vector3(s * (LID_R - 0.05), 0, 0), Vector3(s * (LID_R + 0.12), 0, 0), 0.09, "metal", RigProps.STEEL, 16)
+	var rm := MeshInstance3D.new()
+	rm.mesh = rim.build()
+	rm.layers = LAYER_EXT
+	mi.add_child(rm)
+	return mi
 
 
 # --- compartments -------------------------------------------------------------------------
@@ -502,7 +618,7 @@ func _viewport() -> void:
 func _control() -> void:
 	_prop(self, "console_rov_c", Vector3(-1.27, 0, 4.2), 90.0, Vector3(1.5, 1.0, 0.55))
 	_prop(self, "console_sys_c", Vector3(1.27, 0, 4.15), -90.0, Vector3(1.6, 1.0, 0.55))
-	_prop(self, "chair", Vector3(-0.36, 0, 4.2), -90.0, Vector3.ZERO, LAYER_INT, 0.0, 0.92)
+	_prop(self, "chair", Vector3(-0.62, 0, 4.25), -96.0, Vector3.ZERO, LAYER_INT, 0.0, 0.92)
 	_ceiling_lamp(4.15, NEUTRAL, 0.5, true)
 	for p in [Vector3(-0.75, 1.3, 4.2), Vector3(0.75, 1.3, 4.15)]:
 		var gl := _light(self, p, Color(0.6, 0.85, 1.0), 0.16, 1.8)
@@ -512,19 +628,21 @@ func _control() -> void:
 	_interact(Vector3(-0.87, 0.86, 4.68), "ROV pilot station: launch / take control", "rov_pilot", 0.22)
 	_interact(Vector3(-0.92, 0.9, 3.75), "ROV lights", "rov_lights", 0.22)
 	_interact(Vector3(-0.98, 1.35, 4.2), "Exterior inspection camera", "camera", 0.3)
-	_interact(Vector3(0.92, 0.95, 4.55), "Topside radio / acoustic modem", "radio", 0.22)
+	_interact(Vector3(0.92, 0.95, 4.55), "Comms console 通信: assignments, store, cargo, ledger, topside radio", "radio", 0.22)
 	_interact(Vector3(0.95, 0.8, 3.53), "Main breaker (blackout test)", "blackout", 0.14)
 	_interact(Vector3(0.92, 0.95, 3.7), "Exterior floodlights", "toggle_floods", 0.2)
-	_interact(Vector3(0.95, 1.2, 4.15), "Interior lights", "toggle_interior", 0.18)
+	_interact(Vector3(0.95, 1.2, 4.15), "Interior lights", "toggle_interior", 0.1)
 	_interact(Vector3(0.95, 0.8, 4.0), "Silent running", "silent", 0.14)
 	var srs := MeshKit.new()
 	srs.box(Vector3(1.0, 0.8, 4.0), Vector3(0.04, 0.1, 0.12), "paint", RigProps.PANEL, 0.006)
 	srs.toggle(Vector3(0.98, 0.8, 4.0), Vector3.LEFT, false, RigProps.RED)
 	_mesh(self, srs.build(), Vector3.ZERO, LAYER_INT)
 	_sign(self, "SILENT RUNNING", Vector3(0.975, 0.875, 4.0), -90.0, 14, Color(0.9, 0.9, 0.86))
-	_interact(Vector3(0.9, 0.82, 3.95), "Supplemental power: inspect", "panel:power", 0.16)
+	# OBS-006: the power card on the rig-systems display (clear of the silent
+	# running switch); the breaker itself is in engineering
+	_interact(Vector3(1.04, 1.37, 4.15), "Rig systems display: supplemental power card", "panel:power", 0.13)
 	_manual_binder(Vector3(-1.09, 0.728, 3.98))
-	_sign(self, "CONTROL", Vector3(0, 2.12, FRAMES[0] + 0.12), 0.0, 44)
+	_sign(self, "CONTROL  制御室", Vector3(0, 2.12, FRAMES[0] + 0.12), 0.0, 44)
 	_sound("interior/instruments_loop", Vector3(0, 1.2, 4.2), -8.0, 2.0, 8.0)
 	_sound("interior/vent_loop", Vector3(0.4, 2.1, 4.5), -15.0, 1.6, 8.0)
 
@@ -536,8 +654,8 @@ func _lab() -> void:
 	_prop(self, "extinguisher", Vector3(1.18, 0.2, 0.55), -90.0)
 	_prop(self, "emergency_case", Vector3(1.2, 0.95, 2.65), -90.0, Vector3.ZERO, LAYER_INT, 0.0, 0.8)
 	_emergency(self, _hull_pt(deg_to_rad(100.0), 0.45, 0.05), 180.0)
-	_sign(self, "WET LAB", Vector3(0, 2.12, FRAMES[0] - 0.12), 180.0, 44)
-	_sign(self, "WET LAB", Vector3(0, 2.12, FRAMES[1] + 0.12), 0.0, 44)
+	_sign(self, "WET LAB  実験室", Vector3(0, 2.12, FRAMES[0] - 0.12), 180.0, 44)
+	_sign(self, "WET LAB  実験室", Vector3(0, 2.12, FRAMES[1] + 0.12), 0.0, 44)
 	_interact(Vector3(-0.97, 1.15, 2.05), "Microscope (specimen B-0417)", "microscope", 0.2)
 	_interact(Vector3(-0.8, 0.55, 1.8), "-80 °C sample store", "freezer", 0.3)
 	_sound("lab/centrifuge_loop", Vector3(-1.0, 1.0, 1.9), -17.0, 1.0, 5.0)
@@ -554,8 +672,8 @@ func _living() -> void:
 	_light(self, Vector3(-0.8, 1.15, -1.95), WARM, 0.3, 2.0, true)    # bunk reading lamp
 	_light(self, Vector3(0.75, 1.5, -1.85), WARM, 0.3, 2.2)           # over the table
 	_emergency(self, _hull_pt(deg_to_rad(80.0), 0.05, 0.05), 180.0)
-	_sign(self, "LIVING", Vector3(0, 2.12, FRAMES[1] - 0.12), 180.0, 44)
-	_sign(self, "ENGINEERING  ·  WATERTIGHT DOOR — KEEP CLEAR", Vector3(0, 2.22, BULKHEAD_Z + 0.16), 0.0, 34)
+	_sign(self, "LIVING  居住区", Vector3(0, 2.12, FRAMES[1] - 0.12), 180.0, 44)
+	_sign(self, "ENGINEERING 機関室  ·  WATERTIGHT DOOR — KEEP CLEAR", Vector3(0, 2.22, BULKHEAD_Z + 0.16), 0.0, 34)
 	_interact(Vector3(0.95, 1.08, -0.39), "Espresso machine", "coffee", 0.2)
 	_sound("interior/vent_loop", Vector3(0.4, 2.1, -1.3), -18.0, 1.6, 7.0)
 	_sound("interior/hum_loop", Vector3(1.0, 0.5, -0.6), -22.0, 1.0, 3.0)
@@ -589,9 +707,128 @@ func _engineering() -> void:
 	_interact(Vector3(-0.85, 1.05, -3.7), "Work lamp", "work_lamp", 0.25)
 	_interact(PIT + Vector3(0, 0.3, 0), "Inspect battery bank (deck hatch open)", "inspect_pump", 0.35)
 	_interact(Vector3(-0.72, 0.9, -4.88), "CO2 scrubber: inspect", "panel:scrubber", 0.3)
+	_power_breaker(Vector3(1.3, 1.12, -3.12))
 	_sound("interior/machinery_loop", PIT + Vector3(0, -0.2, 0), -4.0, 2.5, 12.0)
 	_sound("interior/pump_loop", Vector3(-0.8, 0.8, -4.88), -9.0, 2.0, 9.0)
 	_sound("interior/vent_loop", Vector3(0.4, 2.1, -4.0), -14.0, 1.6, 8.0)
+
+
+## OBS-009: the ROV launch and recovery panel on the porch wall beside the
+## winch (replaces the winch hotspot): status window, LAUNCH and RECOVER.
+func _launch_panel(bay: Node3D) -> void:
+	var a := PI - 0.85
+	var out := Vector3(cos(a), 0, sin(a))
+	var yaw := rad_to_deg(atan2(-out.x, -out.z))
+	var b := Basis(Vector3.UP, deg_to_rad(yaw))
+	var c := out * (BAY_R - 0.07) + Vector3(0, 1.28, 0)
+	var k := MeshKit.new()
+	k.box(Vector3.ZERO, Vector3(0.44, 0.56, 0.08), "paint", RigProps.LIGHT_GREY, 0.012)
+	k.box(Vector3(0, 0.235, 0.041), Vector3(0.42, 0.07, 0.004), "paint", RigProps.YELLOW, 0.002)
+	k.box(Vector3(0, 0.075, 0.041), Vector3(0.36, 0.17, 0.004), "plastic", RigProps.BLACK, 0.002)
+	k.button(Vector3(-0.1, -0.12, 0.04), Vector3.BACK, 0.06, RigProps.LED_G, true)
+	k.button(Vector3(0.1, -0.12, 0.04), Vector3.BACK, 0.06, RigProps.LED_A, true)
+	k.cyl(Vector3(0, -0.24, 0.04), Vector3(0, -0.24, 0.06), 0.022, "plastic", RigProps.RED, 16)
+	k.cable(Vector3(0.15, 0.28, 0.0), Vector3(0.15, 1.0, -0.02), 0.03, 0.012, "rubber", RigProps.BLACK)
+	_mesh(bay, k.build(), c, LAYER_INT, b)
+	_sign(bay, "ROV LAUNCH / RECOVERY  ·  進水 / 揚収", c + b * Vector3(0, 0.235, 0.045), yaw, 24, Color(0.08, 0.08, 0.08))
+	_sign(bay, "LAUNCH", c + b * Vector3(-0.1, -0.185, 0.042), yaw, 20, Color(0.1, 0.1, 0.1))
+	_sign(bay, "RECOVER", c + b * Vector3(0.1, -0.185, 0.042), yaw, 20, Color(0.1, 0.1, 0.1))
+	launch_status = _sign(bay, "ON CRADLE", c + b * Vector3(0, 0.075, 0.045), yaw, 26, Color(0.4, 1.0, 0.55))
+	launch_status.shaded = false
+	_interact(BAY_C + c + b * Vector3(0, -0.05, 0.05), "ROV launch / recovery panel: launch or recover the ROV", "launch_panel", 0.25)
+
+
+## O002 D: the logistics panel on the aft wall of the wet porch (transport
+## status, outbound cargo, early dispatch) and the crates a transport leaves.
+func _logistics_panel(bay: Node3D) -> void:
+	var a := -1.75
+	var out := Vector3(cos(a), 0, sin(a))
+	var yaw := rad_to_deg(atan2(-out.x, -out.z))
+	var b := Basis(Vector3.UP, deg_to_rad(yaw))
+	var c := out * (BAY_R - 0.07) + Vector3(0, 1.3, 0)
+	var k := MeshKit.new()
+	k.box(Vector3.ZERO, Vector3(0.5, 0.5, 0.08), "paint", RigProps.LIGHT_GREY, 0.012)
+	k.box(Vector3(0, 0.21, 0.041), Vector3(0.48, 0.07, 0.004), "paint", RigProps.BLUE, 0.002)
+	k.box(Vector3(0, 0.02, 0.041), Vector3(0.42, 0.26, 0.004), "plastic", RigProps.BLACK, 0.002)
+	for i in 3:
+		k.button(Vector3(-0.12 + i * 0.12, -0.17, 0.04), Vector3.BACK, 0.05, [RigProps.LED_G, RigProps.LED_A, RigProps.WHITE][i], i < 2)
+	_mesh(bay, k.build(), c, LAYER_INT, b)
+	_sign(bay, "LOGISTICS · BAY 4 TRANSPORT  物流", c + b * Vector3(0, 0.21, 0.045), yaw, 22, Color(0.92, 0.92, 0.9))
+	logistics_status = _sign(bay, "NO TRANSPORT", c + b * Vector3(0, 0.02, 0.045), yaw, 22, Color(0.4, 1.0, 0.55))
+	logistics_status.shaded = false
+	logistics_status.width = 360.0
+	logistics_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_interact(BAY_C + c + b * Vector3(0, -0.02, 0.05), "Logistics panel 物流: transport, outbound cargo, dispatch", "logistics", 0.25)
+	var ck := MeshKit.new()
+	ck.box(Vector3(0, 0.21, 0), Vector3(0.52, 0.42, 0.4), "paint", RigProps.LIGHT_GREY, 0.02)
+	ck.box(Vector3(0, 0.21, 0.202), Vector3(0.3, 0.1, 0.004), "paint", RigProps.YELLOW, 0.001)
+	for sx in [-1.0, 1.0]:
+		ck.box(Vector3(sx * 0.262, 0.32, 0), Vector3(0.012, 0.04, 0.16), "metal", RigProps.STEEL, 0.003)
+	var mesh := ck.build()
+	for i in 4:
+		var ang: float = [1.2, 1.55, 1.9, 1.55][i]
+		var p := Vector3(cos(ang), 0, sin(ang)) * 1.3 + Vector3(0, 0.42 if i == 3 else 0.0, 0)
+		var n := _mesh(bay, mesh, p, LAYER_INT, Basis(Vector3.UP, -ang + PI * 0.5 + (0.15 if i == 3 else 0.0)))
+		n.visible = false
+		_crates.append(n)
+
+
+func set_logistics_status(text: String, col := Color(0.4, 1.0, 0.55)) -> void:
+	if logistics_status:
+		logistics_status.text = text
+		logistics_status.modulate = col
+
+
+## Show `n` delivered crates in the wet porch (up to four).
+func set_crates(n: int) -> void:
+	for i in _crates.size():
+		_crates[i].visible = i < n
+
+
+func set_launch_status(text: String, col := Color(0.4, 1.0, 0.55)) -> void:
+	if launch_status:
+		launch_status.text = text
+		launch_status.modulate = col
+
+
+## OBS-006: the supplemental power breaker on the starboard hull beside
+## switchboard DB-1 / DB-2: a yellow enclosure, a knife-switch handle (up =
+## connected, pulled down = disconnected), a state lamp and bilingual labels.
+func _power_breaker(c: Vector3) -> void:
+	var k := MeshKit.new()
+	k.box(c, Vector3(0.1, 0.5, 0.32), "paint", Color(0.86, 0.66, 0.08), 0.012)
+	k.box(c + Vector3(-0.052, -0.04, 0), Vector3(0.012, 0.26, 0.12), "metal", RigProps.STEEL, 0.003)
+	for s in [-1.0, 1.0]:   # hazard stripes on the enclosure lip
+		k.box(c + Vector3(-0.051, s * 0.23, 0), Vector3(0.006, 0.03, 0.3), "paint", Color(0.05, 0.05, 0.05), 0.002)
+	k.cyl(c + Vector3(-0.06, -0.1, -0.05), c + Vector3(-0.06, -0.1, 0.05), 0.018, "metal", RigProps.STEEL, 12)
+	k.cyl(c + Vector3(0.05, -0.25, 0), c + Vector3(0.05, -0.9, 0), 0.02, "rubber", Color(0.08, 0.08, 0.08), 10)   # cable to the deck
+	_mesh(self, k.build(), Vector3.ZERO, LAYER_INT)
+	breaker_handle = Node3D.new()
+	breaker_handle.position = c + Vector3(-0.07, -0.1, 0)
+	add_child(breaker_handle)
+	var h := MeshKit.new()
+	h.box(Vector3(-0.01, 0.09, 0), Vector3(0.022, 0.18, 0.03), "metal", RigProps.STEEL, 0.004)
+	h.cyl(Vector3(-0.012, 0.19, -0.06), Vector3(-0.012, 0.19, 0.06), 0.02, "plastic", Color(0.75, 0.08, 0.05), 14)
+	_mesh(breaker_handle, h.build(), Vector3.ZERO, LAYER_INT)
+	var lk := MeshKit.new()
+	lk.indicator(c + Vector3(-0.05, 0.17, 0), Vector3.LEFT, 0.022, Color(1, 1, 1))
+	breaker_lamp = _mesh(self, lk.build(), Vector3.ZERO, LAYER_INT)
+	_sign(self, "補助電源", c + Vector3(-0.031, 0.36, 0), -90.0, 64, Color(0.1, 0.1, 0.1))
+	_sign(self, "SUPPLEMENTAL POWER", c + Vector3(-0.031, 0.3, 0), -90.0, 24, Color(0.1, 0.1, 0.1))
+	_sign(self, "ON ↑   OFF ↓", c + Vector3(-0.058, -0.21, 0), -90.0, 22, Color(0.1, 0.1, 0.1))
+	# the yellow label plate behind the text
+	var pl := MeshKit.new()
+	pl.box(c + Vector3(-0.02, 0.33, 0), Vector3(0.012, 0.13, 0.34), "paint", Color(0.95, 0.85, 0.3), 0.003)
+	_mesh(self, pl.build(), Vector3.ZERO, LAYER_INT)
+	_interact(c + Vector3(-0.08, 0.0, 0), "Supplemental power breaker 補助電源: disconnect / restore", "power_breaker", 0.2)
+	set_breaker(true)
+
+
+func set_breaker(on: bool) -> void:
+	if breaker_handle:
+		breaker_handle.rotation.z = 0.0 if on else BREAKER_OFF
+	if breaker_lamp:
+		breaker_lamp.set_instance_shader_parameter("tint", Color(0.25, 1.0, 0.35) if on else Color(1.0, 0.18, 0.1))
 
 
 # --- lived in (VP004) -------------------------------------------------------------------
@@ -883,7 +1120,7 @@ func _wet_porch() -> void:
 		interior_lamps.append(RigProps.mesh_of(lm))
 		_light(bay, p * 0.8 + Vector3(0, -0.15, 0), NEUTRAL, 0.55, 3.8, a == 0.75)
 	_emergency(bay, Vector3(cos(-2.4), 0, sin(-2.4)) * (BAY_R - 0.06) + Vector3(0, 2.1, 0), rad_to_deg(2.4 - PI * 0.5))
-	_sign(bay, "WET PORCH  ·  MOON POOL", Vector3(cos(-2.6), 0, sin(-2.6)) * (BAY_R - 0.04) + Vector3(0, 1.75, 0), rad_to_deg(2.6 - PI * 0.5), 40)
+	_sign(bay, "WET PORCH  ·  MOON POOL  ムーンプール", Vector3(cos(-2.6), 0, sin(-2.6)) * (BAY_R - 0.04) + Vector3(0, 1.75, 0), rad_to_deg(2.6 - PI * 0.5), 40)
 	# collisions: floor around the pool, railing (gate chained), walls
 	for s in [-1.0, 1.0]:
 		_collide_box(BAY_C + Vector3(s * 1.3, -0.1, 0), Vector3(1.0, 0.2, 3.6))
@@ -893,7 +1130,8 @@ func _wet_porch() -> void:
 		_collide_box(BAY_C + Vector3(cos(a), 0, sin(a)) * 0.95 + Vector3(0, 0.6, 0), Vector3(0.08, 1.2, 0.44), Basis(Vector3.UP, -a))
 	_wall_ring(BAY_C, BAY_R, BAY_H, [PI], 0.47)
 	volumes.append({"a": BAY_C, "b": BAY_C + Vector3(0, BAY_H, 0), "r": BAY_R + 0.1})
-	_interact(BAY_C + Vector3(cos(PI - 0.8), 0, sin(PI - 0.8)) * 1.25 + Vector3(0, 1.1, 0), "ROV winch: launch / recover", "winch", 0.35)
+	_launch_panel(bay)
+	_logistics_panel(bay)
 	_interact(BAY_C + Vector3(-0.3, 0.6, 0.0), "ROV and winch: inspect", "panel:rov", 0.5)
 	_interact(BAY_C + Vector3(BAY_R - 0.2, 1.0, 0.0), "Diver hatch: suit up and dive (100 m site)", "airlock_cycle", 0.4)
 	_sound("exterior/rov_loop", BAY_C + Vector3(0, 0.5, 0), -19.0, 1.2, 6.0)
@@ -970,7 +1208,7 @@ func _exterior() -> void:
 			_prop(ext, "thruster", Vector3(s * 3.1, 0.15, z + (0.62 if z > 0 else -0.62)), 0.0, Vector3.ZERO, LAYER_EXT, -90.0, 0.8)
 	for s in [-1.0, 1.0]:
 		_prop(ext, "thruster", Vector3(s * 1.45, -0.55, -6.9), 180.0, Vector3.ZERO, LAYER_EXT, 0.0, 0.85)
-	_prop(ext, "sonar_head", Vector3(0, -0.85, BOW_Z + 0.45), 0.0, Vector3.ZERO, LAYER_EXT)
+	_prop(ext, "sonar_head", Vector3(0, -1.0, BOW_Z + 1.05), 0.0, Vector3.ZERO, LAYER_EXT)   # clear of the lower shutter
 	_prop(ext, "comms_mast", Vector3(0.7, 3.14, -3.6), 0.0, Vector3.ZERO, LAYER_EXT)
 	# standard module bays on the skid: three port, one starboard
 	_prop(ext, "bay_plate", Vector3(-2.35, -0.98, 2.8), 90.0, Vector3.ZERO, LAYER_EXT)
@@ -980,7 +1218,7 @@ func _exterior() -> void:
 	_prop(ext, "module_battery", Vector3(-2.35, -0.93, -2.8), 90.0, Vector3.ZERO, LAYER_EXT, 0.0, 0.85)
 	_prop(ext, "bay_plate", Vector3(2.35, -0.98, -2.9), -90.0, Vector3.ZERO, LAYER_EXT)
 	_sign(ext, "MODULE BAY 2  ·  FREE", Vector3(-3.0, -0.55, 0.0), -90.0, 90, Color(0.9, 0.9, 0.85), LAYER_EXT, 0.0012)
-	_sign(ext, "MODULE BAY 4  ·  FREE", Vector3(3.0, -0.55, -2.9), 90.0, 90, Color(0.9, 0.9, 0.85), LAYER_EXT, 0.0012)
+	_sign(ext, "MODULE BAY 4  ·  TRANSPORT DOCK  輸送", Vector3(2.6, -0.2, -1.2), 90.0, 90, Color(0.9, 0.9, 0.85), LAYER_EXT, 0.0012)
 	_prop(ext, "dock_frame", BAY_C + Vector3(0, -1.0, 0), 0.0, Vector3.ZERO, LAYER_EXT, 0.0, 0.6)
 	# pan-tilt floodlights: [position, aim, shadow, range]
 	var floods := [

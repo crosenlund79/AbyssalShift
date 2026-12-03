@@ -32,9 +32,9 @@ const FRAGMENTS := {
 	"EMMA_Greeting_AllNominal": "All systems nominal.",
 	"EMMA_Greeting_CheckOverview": "Some equipment needs attention. The systems overview has the details.",
 	# sites
-	"EMMA_Site_Shelf": "We are on the continental shelf, one hundred metres down.",
-	"EMMA_Site_Deep": "We are at fifteen hundred metres.",
-	"EMMA_Site_Abyssal": "We are on the abyssal plain, close to six thousand metres.",
+	"EMMA_Site_Shelf": "We are on the Hachijo shelf, one hundred metres down.",
+	"EMMA_Site_Deep": "We are at fifteen hundred metres, in the Myojin Knoll caldera.",
+	"EMMA_Site_Abyssal": "We are on the abyssal plain at the rim of the Izu-Ogasawara Trench, close to six thousand metres.",
 	# equipment names
 	"EMMA_Equipment_HeatExchanger": "The heat exchanger",
 	"EMMA_Equipment_SolarPlatform": "The solar platform",
@@ -52,8 +52,9 @@ const FRAGMENTS := {
 	"EMMA_Condition_Installed": "The replacement part is installed.",
 	"EMMA_Condition_ReplaceSoon": "is near the end of its service life. I recommend a replacement.",
 	# deliveries
-	"EMMA_Delivery_Ordered": "Replacement ordered.",
+	"EMMA_Delivery_Ordered": "Replacement ordered. It travels with the next transport.",
 	"EMMA_Delivery_Expected": "Delivery is expected in",
+	"EMMA_Delivery_Today": "less than a day.",
 	"EMMA_Delivery_OneDay": "one day.",
 	"EMMA_Delivery_TwoDays": "two days.",
 	"EMMA_Delivery_ThreeDays": "three days.",
@@ -97,20 +98,20 @@ const FRAGMENTS := {
 	"EMMA_Research_NewEntry": "New journal entry.",
 	"EMMA_Research_Again": "Another sighting recorded.",
 	"EMMA_Research_PhotoSaved": "Photograph saved to the journal.",
-	"EMMA_Species_Herring": "Atlantic herring.",
-	"EMMA_Species_Saithe": "Saithe.",
-	"EMMA_Species_Cod": "Atlantic cod.",
-	"EMMA_Species_ThornbackRay": "Thornback ray.",
-	"EMMA_Species_LionsMane": "Lion's mane jellyfish.",
-	"EMMA_Species_Lophelia": "Lophelia reef coral.",
-	"EMMA_Species_Minke": "Minke whale.",
-	"EMMA_Species_Grenadier": "Roundnose grenadier.",
+	"EMMA_Species_Herring": "Japanese jack mackerel.",
+	"EMMA_Species_Saithe": "Japanese amberjack.",
+	"EMMA_Species_Cod": "Red tilefish.",
+	"EMMA_Species_ThornbackRay": "Red stingray.",
+	"EMMA_Species_LionsMane": "Nozaki's jellyfish.",
+	"EMMA_Species_Lophelia": "Japanese red coral.",
+	"EMMA_Species_Minke": "Bryde's whale.",
+	"EMMA_Species_Grenadier": "Pacific grenadier.",
 	"EMMA_Species_Atolla": "Atolla jellyfish.",
 	"EMMA_Species_Sixgill": "Bluntnose sixgill shark.",
 	"EMMA_Species_GlassSponge": "Glass sponge.",
 	"EMMA_Species_BambooCoral": "Bamboo coral.",
 	"EMMA_Species_Amphipod": "Giant scavenging amphipod.",
-	"EMMA_Species_Snailfish": "Abyssal snailfish.",
+	"EMMA_Species_Snailfish": "Izu-Ogasawara snailfish.",
 	"EMMA_Species_SeaPig": "Sea pig.",
 	"EMMA_Species_Xenophyophore": "Xenophyophore.",
 	# overlay
@@ -120,6 +121,7 @@ const FRAGMENTS := {
 	"EMMA_Overlay_Depleted": "Overlay reserve depleted. Recharging.",
 	"EMMA_Overlay_NoCharge": "The overlay cannot recharge without supplemental power.",
 	"EMMA_Overlay_Charged": "Overlay reserve fully charged.",
+	"EMMA_Overlay_ShuttersClosed": "The overlay needs the shutters open. Go forward to the observation deck.",
 	# silent running
 	"EMMA_Silent_On": "Silent running. Floodlights off, machinery throttled down.",
 	"EMMA_Silent_Off": "Silent running ended.",
@@ -132,6 +134,31 @@ const FRAGMENTS := {
 	"EMMA_Wildlife_LargeContact": "Large biological contact.",
 	"EMMA_Wildlife_Whale": "A whale is passing the rig.",
 	"EMMA_Wildlife_Shark": "A large shark is close to the bow.",
+	# O002: funds
+	"EMMA_Economy_FundsLow": "Our funds do not cover that order.",
+	"EMMA_Economy_Advance": "The supplier advances it against future earnings.",
+	"EMMA_Economy_PaymentReceived": "Payment received.",
+	"EMMA_Economy_NewRovOrdered": "A new ROV is on order.",
+	"EMMA_Economy_LoanerOrdered": "A loaner ROV is on its way. It is free, but part of every payout goes to the lease.",
+	"EMMA_Economy_LeaseEnded": "The loaner lease has ended.",
+	"EMMA_Rov_LoanerReady": "The loaner ROV is ready. It is slower, and its basket takes two samples.",
+	# O002: assignments and survey work
+	"EMMA_Assign_Accepted": "Assignment accepted.",
+	"EMMA_Assign_Progress": "Objective recorded.",
+	"EMMA_Assign_Complete": "Assignment complete.",
+	"EMMA_Assign_PaidOnShipment": "Payment follows when the samples ship.",
+	"EMMA_Research_FeatureRecorded": "Feature photographed for the survey.",
+	"EMMA_Research_StationReading": "Station reading logged.",
+	"EMMA_Research_GasSample": "Gas sample bottled.",
+	"EMMA_Research_RareFind": "That is a rare find.",
+	"EMMA_Dive_SampleBagged": "Sample bagged.",
+	"EMMA_Dive_BagFull": "Your sample bag is full.",
+	# O002: transport
+	"EMMA_Transport_Inbound": "Transport inbound. It docks at module bay four in about thirty minutes.",
+	"EMMA_Transport_Docked": "The transport has docked at bay four.",
+	"EMMA_Transport_CratesUnloaded": "Crates are unloaded in the wet porch.",
+	"EMMA_Transport_LoadCargo": "Load outbound cargo at the logistics panel.",
+	"EMMA_Transport_Departed": "The transport has left.",
 	# short words
 	"EMMA_Word_Warning": "Warning.",
 	"EMMA_Word_Caution": "Caution.",
@@ -202,17 +229,53 @@ func template(kind: String, data: Dictionary) -> Array:
 		"serviced":
 			return [[eq, "EMMA_Condition_Serviced"], 1]
 		"installed":
+			if data.get("id", "") == "rov":
+				match String(data.get("vehicle", "")):
+					"loaner":
+						return [["EMMA_Rov_LoanerReady"], 1]
+					"new":
+						return [["EMMA_Rov_Replaced"] + (["EMMA_Economy_LeaseEnded"] if data.get("lease_ended", false) else []), 1]
 			return [["EMMA_Rov_Replaced"] if data.get("id", "") == "rov" else ["EMMA_Condition_Installed"], 1]
 		"order_refused":
 			return [["EMMA_Delivery_AlreadyOrdered"], 0]
+		"order_unaffordable":
+			return [["EMMA_Economy_FundsLow"], 1]
+		"assignment_accepted":
+			return [["EMMA_Assign_Accepted"], 0]
+		"assignment_progress":
+			return [["EMMA_Assign_Progress"], 0]
+		"assignment_complete":
+			return [["EMMA_Assign_Complete", "EMMA_Assign_PaidOnShipment" if data.get("physical", false) else "EMMA_Economy_PaymentReceived"], 1]
+		"feature_documented":
+			return [["EMMA_Research_FeatureRecorded"], 0]
+		"station_reading":
+			return [["EMMA_Research_StationReading"], 0]
+		"gas_sample":
+			return [["EMMA_Research_GasSample"], 1]
+		"transport_inbound":
+			return [["EMMA_Transport_Inbound"], 1]
+		"transport_docked":
+			return [["EMMA_Transport_Docked"] + (["EMMA_Transport_CratesUnloaded"] if int(data.get("crates", 0)) > 0 else []) + ["EMMA_Transport_LoadCargo"], 1]
+		"transport_departed":
+			return [["EMMA_Transport_Departed"] + (["EMMA_Economy_PaymentReceived"] if int(data.get("paid", 0)) > 0 else []), 1]
+		"overlay_shutters":
+			return [["EMMA_Overlay_ShuttersClosed"], 1]
 		"rov_unavailable":
 			return [["EMMA_Rov_NoVehicle"], 1]
 		"hatch_sealed":
 			return [["EMMA_Dive_Sealed"], 0]
 		"ordered":
 			var days := int(round(float(data.get("days", 3))))
-			var dw: String = {1: "EMMA_Delivery_OneDay", 2: "EMMA_Delivery_TwoDays", 3: "EMMA_Delivery_ThreeDays", 4: "EMMA_Delivery_FourDays"}.get(days, "EMMA_Delivery_SeveralDays")
-			return [["EMMA_Delivery_Ordered", "EMMA_Delivery_Expected", dw], 1]
+			var dw: String = {0: "EMMA_Delivery_Today", 1: "EMMA_Delivery_OneDay", 2: "EMMA_Delivery_TwoDays", 3: "EMMA_Delivery_ThreeDays", 4: "EMMA_Delivery_FourDays"}.get(days, "EMMA_Delivery_SeveralDays")
+			if float(data.get("days", 3)) < 1.0:
+				dw = "EMMA_Delivery_Today"
+			var first := "EMMA_Delivery_Ordered"
+			match String(data.get("vehicle", "")):
+				"new":
+					first = "EMMA_Economy_NewRovOrdered"
+				"loaner":
+					first = "EMMA_Economy_LoanerOrdered"
+			return [[first] + (["EMMA_Economy_Advance"] if data.get("advance", false) else []) + ["EMMA_Delivery_Expected", dw], 1]
 		"delivery":
 			return [["EMMA_Delivery_Arrived"], 1]
 		"co2_high":
@@ -245,7 +308,10 @@ func template(kind: String, data: Dictionary) -> Array:
 		"rov_lost":
 			return [["EMMA_Rov_SignalLost", "EMMA_Rov_Lost"], 3]
 		"sample":
-			return [["EMMA_Rov_SampleSecured"] + (["EMMA_Rov_BasketFull"] if op.rov.basket_full() else []), 1]
+			var rare: Array = ["EMMA_Research_RareFind"] if String(data.get("kind", "")) in Journal.RARE_SAMPLES else []
+			if data.get("diver", false):
+				return [["EMMA_Dive_SampleBagged"] + rare + (["EMMA_Dive_BagFull"] if op.diver.bag.size() >= int(GameConfig.num("dive", "samples", 2.0)) else []), 1]
+			return [["EMMA_Rov_SampleSecured"] + rare + (["EMMA_Rov_BasketFull"] if op.rov.basket_full() else []), 1]
 		"tether_snag":
 			return [["EMMA_Tether_Snag"], 1]
 		"tether_warning":
@@ -348,7 +414,7 @@ func _start_next() -> void:
 		current = it.duplicate()
 		current.i = -1
 		var text := text_of(current.frags)
-		hud.show_subtitle("EMMA:  " + text, clampf(text.length() / 13.0, 2.5, 9.0))
+		hud.say("EMMA", text, clampf(text.length() / 13.0, 2.5, 9.0))
 		spoke.emit(text, int(current.priority))
 		_line_t = clampf(text.length() / 14.0, 1.5, 9.0)
 		_next_fragment()

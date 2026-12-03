@@ -21,6 +21,10 @@ var displays: Displays
 var motion: AmbientMotion
 var op: Operation
 var power_site: PowerSite
+var transport: TransportVessel   ## O002 D: the supply shuttle at module bay 4
+var cine: CinematicCamera        ## O002 D: skippable cinematic camera (Esc / Space)
+var geology: Geology      ## O002 B: seeps, vents, deposits, sampling stakes and monitoring stations
+var deck: ObservationDeck    ## O002 A3: lock hatches and viewport shutters
 var player: Player
 var cam: InspectionCamera
 var rov: RovPilot
@@ -36,18 +40,92 @@ var _feed_t := 0.0
 var _door_open := true
 var _door_angle := 90.0
 var _args := {}
+var menu: MainMenu
+var built := false        ## the world exists (after New Shift / Continue)
 
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		_args[kv[0]] = kv[1] if kv.size() > 1 else ""
+	GraphicsSettings.load_settings()
+	GraphicsSettings.apply(get_viewport(), null)
+	hud = Hud.new()
+	add_child(hud)
+	menu = MainMenu.new()
+	menu.name = "Menu"
+	add_child(menu)
+	menu.graphics_changed.connect(_graphics_changed)
+	if _args.has("preset") and String(_args.preset) in GraphicsSettings.PRESETS:
+		GraphicsSettings.preset = String(_args.preset)   # verification only; not stored
+		GraphicsSettings.apply(get_viewport(), null)
+	var verify := _args.has("smoke") or _args.has("shots")
+	if verify:
+		var start: int = {"A": Scenario.SHELF, "B": Scenario.DEEP, "C": Scenario.ABYSSAL}.get(_args.get("depth", "B").to_upper(), Scenario.DEEP)
+		_build_world(start)
+		op.save_path = "user://verify_save.json"   # never touch the player's shift
+		op.journal_dir = "user://verify_journal"
+		await op.start_new(start)
+		if _args.has("smoke"):
+			_smoke.call_deferred()
+		else:
+			_shots.call_deferred(_args["shots"])
+		return
+	# Operation 002: a standalone title screen; the world is built only once
+	# the player starts or continues a shift.
+	hud.skip_intro()
+	menu.new_shift.connect(func(site: int) -> void: _launch(site, true))
+	menu.continue_shift.connect(func() -> void: _launch(int(SaveGame.read().get("site", Scenario.DEEP)), false))
+	menu.quit_game.connect(func() -> void:
+		if built and (op.running or menu.mode == "pause"):
+			op.save()
+		get_tree().quit())
+	menu.open_main(SaveGame.exists(), Operation.save_info(SaveGame.PATH))
+
+
+## A2: preset changed in a menu: apply it to the renderer; school sizes and
+## decorative density follow when the site is next built.
+func _graphics_changed() -> void:
+	GraphicsSettings.apply(get_viewport(), env)
+	if built:
+		_apply_decor()
+
+
+## Decorative seabed instances and marine snow (never journal species).
+func _apply_decor() -> void:
+	var f := float(GraphicsSettings.value("decor"))
+	if seabed:
+		for c in seabed.get_children():
+			if c is MultiMeshInstance3D and c.name.begins_with("Life") and c.has_meta("decor"):
+				var mm := (c as MultiMeshInstance3D).multimesh
+				mm.visible_instance_count = mm.instance_count if f >= 1.0 else int(mm.instance_count * f)
+
+
+## Title screen -> loading screen -> build the rig and the site -> the shift.
+func _launch(site: int, fresh: bool) -> void:
+	if built:
+		return
+	menu.show_loading("Lowering MRV-1 Haldane to site %s  ·  %s m" % [Scenario.get_data(site).key, DisplayPanel._thousands(Scenario.get_data(site).depth).split(".")[0]])
+	await _frames(3)
+	_build_world(site)
+	if fresh:
+		await op.start_new(site)
+	else:
+		await op.continue_saved()
+	var sd := Scenario.get_data(site)
+	hud.transition("%s  ·  %s M\n%s  ·  %s" % [sd.name, DisplayPanel._thousands(sd.depth).split(".")[0], sd.get("area", ""), sd.get("area_jp", "")])
+
+
+## Everything in the world: environment, rig, systems, player, vehicles,
+## displays, the operation, and the site's seabed and life.
+func _build_world(site: int) -> void:
 	var t0 := Time.get_ticks_msec()
 	_environment()
 	station = Station.new()
 	station.name = "Rig"
 	add_child(station)
 	station.build()
+	menu.schematic.set_station(station)
 	_fog_carves()
 	_probes()
 	director = LightingDirector.new()
@@ -58,6 +136,12 @@ func _ready() -> void:
 	sound.name = "Soundscape"
 	add_child(sound)
 	sound.setup(station, director)
+	deck = ObservationDeck.new()
+	deck.name = "ObservationDeck"
+	add_child(deck)
+	deck.setup(station, sound)
+	deck.set_state([true, false], 0.0)
+	RenderingServer.global_shader_parameter_set("bio_dome", Vector4(Station.DOME_C.x, Station.DOME_C.y, Station.DOME_C.z, Station.VP_IN))
 	motion = AmbientMotion.new()
 	motion.name = "AmbientMotion"
 	add_child(motion)
@@ -79,10 +163,15 @@ func _ready() -> void:
 	diver = Diver.new()
 	diver.name = "Diver"
 	add_child(diver)
-	hud = Hud.new()
-	add_child(hud)
+	transport = TransportVessel.new()
+	transport.name = "Transport"
+	add_child(transport)
+	transport.setup(station, AssetResolver.shared())
+	cine = CinematicCamera.new()
+	cine.name = "CinematicCamera"
+	add_child(cine)
 	director.status.connect(hud.show_status)
-	sound.subtitle.connect(hud.show_subtitle)
+	sound.subtitle.connect(hud.say)
 	_camera_feed()
 	displays = Displays.new()
 	displays.name = "Displays"
@@ -92,23 +181,9 @@ func _ready() -> void:
 	op.name = "Operation"
 	add_child(op)
 	op.setup(self)
-	var verify := _args.has("smoke") or _args.has("shots")
-	var start: int = {"A": Scenario.SHELF, "B": Scenario.DEEP, "C": Scenario.ABYSSAL}.get(_args.get("depth", "B").to_upper(), Scenario.DEEP)
-	if not verify and SaveGame.exists():
-		start = int(SaveGame.read().get("site", start))
-	set_scenario(start, true)
+	set_scenario(site, true)
+	built = true
 	print("World built in %d ms" % (Time.get_ticks_msec() - t0))
-	if verify:
-		op.save_path = "user://verify_save.json"   # never touch the player's shift
-		op.journal_dir = "user://verify_journal"
-		await op.start_new(start)
-		if _args.has("smoke"):
-			_smoke.call_deferred()
-		else:
-			_shots.call_deferred(_args["shots"])
-	else:
-		hud.skip_intro()
-		op.open_main_menu()
 
 
 # --- world setup -------------------------------------------------------------
@@ -164,6 +239,7 @@ func _environment() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	GraphicsSettings.apply(get_viewport(), env)
 	sun = DirectionalLight3D.new()
 	sun.name = "Daylight"
 	sun.rotation = Vector3(deg_to_rad(-78.0), deg_to_rad(20.0), 0.0)
@@ -183,7 +259,7 @@ func set_scenario(i: int, instant := false) -> void:
 		hud.transition("DESCENDING  ·  %s  ·  %s M" % [sd.name, DisplayPanel._thousands(sd.depth).split(".")[0]])
 		await get_tree().process_frame
 		await get_tree().process_frame
-	for n in [seabed, life, shapes, power_site]:
+	for n in [seabed, life, shapes, power_site, geology]:
 		if n:
 			n.queue_free()
 	seabed = Seabed.new(i)
@@ -207,6 +283,10 @@ func set_scenario(i: int, instant := false) -> void:
 	power_site.name = "PowerSite"
 	add_child(power_site)
 	power_site.build(i, seabed)
+	geology = Geology.new()
+	geology.name = "Geology"
+	add_child(geology)
+	geology.build(i, seabed)
 	rov.seabed = seabed
 	rov.site_depth = sd.depth
 	diver.seabed = seabed
@@ -301,7 +381,7 @@ func _camera_feed() -> void:
 ## Mouse look and capture run in _input, before the GUI: no HUD control can
 ## swallow them (the captured cursor sits at screen centre, under the HUD).
 func _input(e: InputEvent) -> void:
-	if op.menu.is_open():
+	if not built or menu.is_open():
 		return   # the menus use the mouse
 	if e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -323,7 +403,7 @@ func _input(e: InputEvent) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if not (e is InputEventKey and e.pressed and not e.echo):
+	if not built or not (e is InputEventKey and e.pressed and not e.echo):
 		return
 	if op.handle_key(e.physical_keycode) or not op.running:
 		return
@@ -353,6 +433,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				cam.toggle_lamp()
 		KEY_F1:
 			hud.toggle_help()
+		KEY_F3:
+			hud.toggle_perf()
 		KEY_F12:
 			_screenshot("user://screenshots")
 		KEY_P:
@@ -371,6 +453,9 @@ const INSPECT := {
 
 func _do(action: String) -> void:
 	if op.do_action(action):
+		return
+	if action.begins_with("hatch:"):
+		hud.show_status(deck.request_hatch(int(action.substr(6))))
 		return
 	var at: Vector3 = _target.get("pos", player.global_position)
 	if action.begins_with("sit:"):
@@ -441,6 +526,8 @@ func _toggle_camera() -> void:
 # --- per frame -----------------------------------------------------------------
 
 func _process(dt: float) -> void:
+	if not built:
+		return
 	_elapsed += dt
 	op.tick(dt)
 	var view: Camera3D = op.view_camera()
@@ -451,6 +538,7 @@ func _process(dt: float) -> void:
 	if shapes:
 		shapes.update(dt)
 	motion.update(dt, director.power, sound.tape_on)
+	deck.tick(dt, station.to_local(player.global_position), player.seated, director.power > 0.5)
 	sound.set_listener(view.global_position, camera_mode or op.mode != "")
 	if op.mode != "":
 		hud.set_prompt("")
@@ -478,7 +566,7 @@ func _process(dt: float) -> void:
 	displays.tick(dt, view.global_position)
 	_feed_t -= dt
 	if _feed_t <= 0.0 and view.global_position.distance_to(Vector3(-1.0, 1.3, 4.2)) < 9.0:
-		_feed_t = 0.2
+		_feed_t = float(GraphicsSettings.value("feed_interval"))
 		if rov.body.visible and rov.state != RovPilot.State.LOST:
 			feed_cam.global_transform = rov.camera.global_transform   # the pilot console shows the ROV camera
 		else:
@@ -541,6 +629,22 @@ func _smoke() -> void:
 		return
 	if _args.get("smoke", "") == "signs":     # Operation 001 stage 3 checks only
 		await _smoke_signs(ok)
+		_smoke_end(fails)
+		return
+	if _args.get("smoke", "") == "a1":        # Operation 002 stage A1 checks only
+		await _smoke_a1(ok)
+		_smoke_end(fails)
+		return
+	if _args.get("smoke", "") == "deck":      # Operation 002 stage A3
+		await _smoke_deck(ok)
+		_smoke_end(fails)
+		return
+	if _args.get("smoke", "") == "perf":      # Operation 002 stage A2
+		await _smoke_perf(ok)
+		_smoke_end(fails)
+		return
+	if _args.get("smoke", "") == "ops":       # Operation 002 stages C, B, D
+		await _smoke_ops(ok)
 		_smoke_end(fails)
 		return
 	await _smoke_operation(ok)
@@ -625,6 +729,7 @@ func _smoke() -> void:
 	await _wait(4.0)
 	ok.call(director.power > 0.95, "power restored")
 	player.sit(station.seats[0].eye, station.seats[0].yaw)
+	deck.set_state([false, true], 1.0)   # O002: the deck shutters stand open (verification)
 	ok.call(player.seated, "sit at the bow viewport")
 	player.stand()
 	_toggle_camera()
@@ -673,6 +778,422 @@ func _smoke() -> void:
 	shapes.flash()
 	ok.call(true, "ocean events run")
 	_smoke_end(fails)
+
+
+## Stand `back` metres from an interactable position (station frame), along
+## the horizontal direction `away`, look at it and update the target.
+func _aim_at(pos: Vector3, away: Vector3, back := 0.75) -> String:
+	var tgt := station.to_global(pos)
+	var stand := tgt + away.normalized() * back
+	player.stand()
+	player.place(Transform3D(Basis.IDENTITY, Vector3(stand.x, station.global_position.y + 0.05, stand.z)))
+	await _frames(2)
+	var d := tgt - player.camera.global_position
+	player.set_look(atan2(-d.x, -d.z), atan2(d.y, Vector2(d.x, d.z).length()))
+	await _frames(2)
+	_update_target()
+	return String(_target.get("action", ""))
+
+
+func _find_action(action: String) -> Dictionary:
+	for it in station.interactables:
+		if it.action == action:
+			return it
+	return {}
+
+
+## Operation 002 stage A1: menu, manual tabs and schematic, the power
+## breaker and the overlap fix, the inspection card, the launch / recovery
+## panel, the subtitle stack, JST. Screenshots with --shotdir=<dir>.
+func _smoke_a1(ok: Callable) -> void:
+	var dir: String = _args.get("shotdir", "")
+	var snap := func(nm: String) -> void:
+		if dir == "":
+			return
+		DirAccess.make_dir_recursive_absolute(dir)
+		await _frames(4)
+		get_viewport().get_texture().get_image().save_png(dir.path_join(nm + ".png"))
+		print("shot ", nm)
+	ok.call(op.clock.text().ends_with(" JST"), "clock keeps JST (%s)" % op.clock.text())
+	# standalone title screen and loading screen (a second menu instance)
+	var m2 := MainMenu.new()
+	add_child(m2)
+	m2.open_main(true, "Day 3  14:20 JST  ·  site B")
+	ok.call(m2._backdrop.visible and m2._backdrop.texture != null and m2._col.visible, "title screen: opaque backdrop and buttons")
+	await snap.call("a1_01_title")
+	m2._choose_site()
+	await snap.call("a1_02_sites")
+	m2.show_loading("Lowering MRV-1 Haldane to site B  ·  1,512 m")
+	ok.call(m2.mode == "loading" and m2._loading.visible and not m2._col.visible, "loading screen")
+	await snap.call("a1_03_loading")
+	m2.open_manual(0)
+	ok.call(m2._tabs.get_tab_count() == ManualText.TABS.size() + 1, "manual in %d tabs incl. the schematic" % m2._tabs.get_tab_count())
+	await snap.call("a1_04_manual_tabs")
+	m2.queue_free()
+	# schematic (M) with the operator marked
+	var acts: Array = menu.schematic.marked_actions()
+	ok.call(acts.has("power_breaker") and acts.has("launch_panel") and acts.has("panel:scrubber") and acts.has("rov_pilot") and acts.has("panel:power"), "schematic marks the key locations (%d)" % acts.size())
+	player.stand()
+	player.place(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, 2.0)))
+	op.handle_key(KEY_M)
+	await _frames(3)
+	ok.call(menu.manual_open() and menu._tabs.current_tab == menu.schematic_tab() and menu.schematic.player_pos != Vector3.INF, "M opens the rig schematic with the operator marked")
+	await snap.call("a1_05_schematic")
+	op.handle_key(KEY_M)
+	await _frames(2)
+	ok.call(not menu.is_open(), "M closes the schematic")
+	# supplemental power breaker in engineering (OBS-006)
+	var br := _find_action("power_breaker")
+	ok.call(not br.is_empty() and br.pos.z < Station.BULKHEAD_Z, "breaker in engineering")
+	var got := await _aim_at(br.pos, Vector3(-1, 0, -0.7), 1.0)
+	ok.call(got == "power_breaker", "the breaker is targetable (%s)" % got)
+	await snap.call("a1_06_breaker_on")
+	_do(got)
+	await _frames(2)
+	ok.call(not op.power.connected and is_equal_approx(station.breaker_handle.rotation.z, Station.BREAKER_OFF) and not op.power.supply_ok(op.equipment), "breaker disconnects the supply (handle down)")
+	await snap.call("a1_07_breaker_off")
+	_do(got)
+	await _frames(2)
+	ok.call(op.power.connected and is_zero_approx(station.breaker_handle.rotation.z) and op.power.supply_ok(op.equipment), "breaker restores the supply")
+	# silent running switch and power card no longer overlap
+	got = await _aim_at(_find_action("silent").pos, Vector3(-1, 0.0, 0.0), 0.7)
+	ok.call(got == "silent", "silent running switch targets itself (%s)" % got)
+	got = await _aim_at(_find_action("panel:power").pos, Vector3(-1, 0.0, 0.0), 0.8)
+	ok.call(got == "panel:power", "power card on the systems display (%s)" % got)
+	# graphical inspection card (OBS-005)
+	_do("panel:power")
+	await _wait(0.3)
+	ok.call(op.panel.card.visible and op.panel.card.items.size() == 2 and op.panel.card.items[0].selected and op.panel.card.footer.size() >= 1, "graphical inspection card")
+	await snap.call("a1_08_inspect_card")
+	op.equipment.add_wear(op.equipment.supply_id(), 70.0)
+	op.handle_key(KEY_2)
+	op._refresh_panel()
+	await snap.call("a1_09_inspect_card_risk")
+	op.close_panel()
+	op.equipment.service(op.equipment.supply_id())
+	# launch / recovery panel (OBS-009)
+	var lp := _find_action("launch_panel")
+	var inward: Vector3 = Station.BAY_C - lp.pos
+	got = await _aim_at(lp.pos, Vector3(inward.x, 0, inward.z), 0.45)
+	ok.call(got == "launch_panel" and _find_action("winch").is_empty(), "launch / recovery panel replaces the winch hotspot (%s)" % got)
+	await _wait(0.5)
+	await snap.call("a1_10_launch_panel")
+	_do(got)
+	await _wait(1.0)
+	ok.call(rov.state == RovPilot.State.LAUNCHING or rov.state == RovPilot.State.OUT, "panel launches the ROV")
+	op._update_readouts()
+	ok.call(station.launch_status.text.begins_with("LAUNCHING") or station.launch_status.text.begins_with("DEPLOYED"), "panel status window (%s)" % station.launch_status.text.replace("\n", " / "))
+	var t0 := 0.0
+	while rov.state != RovPilot.State.OUT and t0 < 40.0:
+		await _wait(0.5)
+		t0 += 0.5
+	_do(got)
+	await _wait(0.5)
+	ok.call(rov.state in [RovPilot.State.RETURNING, RovPilot.State.RECOVERING], "panel recovers the ROV")
+	# subtitle stack (OBS-010)
+	hud.say("EMMA", "Scrubber service recommended.", 6.0)
+	hud.say("TOPSIDE", "Haldane, Meridian. Comms check. Over.", 6.0, "TOPSIDE  ·  acoustic link, 2 s delay")
+	hud.say("EMMA", "Supplemental power restored.", 6.0)
+	var lines: Array = hud.subtitle_lines()
+	ok.call(lines.size() == 2 and lines[0] == ["TOPSIDE", "Haldane, Meridian. Comms check. Over."] and lines[1] == ["EMMA", "Supplemental power restored."], "subtitle stack: speakers kept apart, each replaces only its own line")
+	player.place(Transform3D(Basis.IDENTITY, Vector3(0.0, 0.05, 2.0)))
+	player.set_look(0.0, 0.0)
+	await snap.call("a1_11_subtitles")
+	await _wait(6.5)
+	# other announcements may have started meanwhile: only these two must be gone
+	var left: Array = hud.subtitle_lines().filter(func(l: Array) -> bool: return l[1] in ["Haldane, Meridian. Comms check. Over.", "Supplemental power restored."])
+	ok.call(left.is_empty(), "subtitles expire")
+	# chair moved towards the ROV console (OBS-004)
+	await _aim_at(Vector3(-0.9, 0.7, 4.25), Vector3(1, 0, 0), 1.3)
+	await snap.call("a1_12_chair")
+
+
+func _shot_to(nm: String) -> void:
+	var dir: String = _args.get("shotdir", "")
+	if dir == "":
+		return
+	DirAccess.make_dir_recursive_absolute(dir)
+	await _frames(4)
+	get_viewport().get_texture().get_image().save_png(dir.path_join(nm + ".png"))
+	print("shot ", nm)
+
+
+## A free camera for verification views (outside the rig).
+func _look_from(from: Vector3, at: Vector3) -> Camera3D:
+	var c := Camera3D.new()
+	c.fov = 60.0
+	c.far = 400.0
+	add_child(c)
+	c.look_at_from_position(from, at)
+	c.make_current()
+	return c
+
+
+## Operation 002 stage A3: the lock's interlocked hatches, the shutters
+## (open on the deck, close after leaving, stationary without power), the
+## overlay only with the shutters open.
+## O002 C / B / D in the running world (site B, then a dive at site A).
+func _smoke_ops(ok: Callable) -> void:
+	var events: Array = []
+	op.event.connect(func(k: String, d: Dictionary) -> void: events.append([k, d]))
+	var has_ev := func(k: String) -> bool:
+		for e in events:
+			if e[0] == k:
+				return true
+		return false
+	# --- C: funds, priced orders, the scrubber advance, the loaner lease
+	ok.call(op.economy.balance == 40000 and op.funds_line().contains("40,000 cr"), "funds: 40,000 cr at the start of the shift")
+	op.order("heat_exchanger")
+	var hx: Dictionary = op.equipment.item("heat_exchanger")
+	ok.call(op.economy.balance == 25000 and is_equal_approx(float(hx.due), op.logistics.next_arrival), "part paid (15,000 cr) and booked on the next transport")
+	op.economy.balance = 1000
+	ok.call(not op.order("power_tether") and float(op.equipment.item("power_tether").due) < 0.0 and has_ev.call("order_unaffordable"), "order refused when the funds fall short (balance kept)")
+	ok.call(op.order("scrubber") and op.economy.owed == 4000 and op.economy.balance == 1000, "scrubber always available: advanced against earnings")
+	rov.state = RovPilot.State.LOST
+	op.economy.balance = 0
+	ok.call(not op.order("rov") and op.order_rov(true) and op.rov_order == "loaner", "ROV lost, no funds: a free loaner ROV is ordered")
+	op.equipment.item("rov").due = op.clock.minutes
+	op._advance(0.0)
+	op.install("rov")
+	ok.call(op.economy.lease and rov.loaner and rov.basket_size() == 2 and rov.speed < 1.5 and rov.state == RovPilot.State.STOWED, "loaner installed: lease, 2-sample basket, slower")
+	op.economy.balance = 70000
+	ok.call(op.order("rov") and op.rov_order == "new" and op.economy.balance == 10000, "buying a new ROV (60,000 cr) while leased")
+	op.equipment.item("rov").due = op.clock.minutes
+	op._advance(0.0)
+	op.install("rov")
+	ok.call(not op.economy.lease and not rov.loaner and rov.basket_size() == 4, "new ROV installed: the lease ends")
+	op.economy.balance = 40000
+	op.economy.owed = 0
+	# --- B: geology at site B, the comms console, assignments
+	ok.call(geology != null and geology.features().size() == 4 and geology.stations().size() == 2 and geology.markers().size() == 4, "vent field: 4 survey features, 2 stations, 4 sampling stakes")
+	op.do_action("radio")
+	ok.call(op.panel.kind == "comms" and player.frozen and op.comms_list().size() == 3, "comms console opens with three offers")
+	op.handle_key(KEY_ENTER)                                  # B-PH1
+	op._comms_sel = 1
+	op.handle_key(KEY_ENTER)                                  # B-EM1
+	op._comms_sel = 2
+	op.handle_key(KEY_ENTER)                                  # third: refused
+	ok.call(op.assignments.active.size() == 2 and op.assignments.is_active("B-EM1"), "two assignments accepted at the console, a third refused")
+	await _shot_to("ops_01_comms_assignments")
+	op.handle_key(KEY_2)
+	await _shot_to("ops_02_comms_store")
+	op.handle_key(KEY_E)
+	op.assignments.abandon("B-PH1")
+	ok.call(op.assignments.accept("B-MN1") == "", "photo survey abandoned (free), mineral recovery accepted")
+	# station readings with the ROV (digital: paid at once)
+	var bal := op.economy.balance
+	rov.state = RovPilot.State.STOWED
+	op.mode = "rov"
+	for st in geology.stations():
+		rov._deploy(st.pos + Vector3(0, 0.6, 1.2), 0.0)
+		await _wait(3.6)
+	ok.call(not op.assignments.is_active("B-EM1") and op.economy.balance == bal + 7000 and has_ev.call("station_reading"), "station readings M1 and M2 complete the monitoring assignment (+7,000 cr)")
+	# a survey feature in the ROV camera
+	var ch: Vector3 = geology.features()[0].pos
+	var from := ch + Vector3(0.0, 1.2, 6.5)
+	rov._deploy(from, atan2(-(ch.x - from.x), -(ch.z - from.z)))
+	rov._set_lights(2)
+	rov.camera.make_current()
+	await _wait(1.0)
+	var f := op.find_feature(rov.camera, "ROV camera")
+	ok.call(not f.is_empty() and String(f.id) in ["chimneys", "shimmer"], "vent chimneys recognised in the ROV camera (%s)" % f.get("id", "-"))
+	await _shot_to("ops_03_vent_field_rov")
+	# sulfide from the stakes, gas at the orifice, the rare spire
+	for d in geology.markers():
+		if d.kind == "sulfide":
+			rov._deploy(d.pos + Vector3(-0.14, 0.75, 1.05), 0.0)
+			op._take_sample()
+	var top := geology._ground(Vector2(Geology.CHIMNEYS[0].x, Geology.CHIMNEYS[0].z)) + Vector3(0, Geology.CHIMNEYS[0].y, 0)
+	rov._deploy(top + Vector3(-0.14, 0.9, 1.05), 0.0)
+	op._gas_sample()
+	ok.call(rov.basket_count() == 2 and rov.gas_count() == 1, "two sulfide samples and a vent gas bottle (basket %d, gas %d)" % [rov.basket_count(), rov.gas_count()])
+	var brought := rov.samples.duplicate()
+	rov.samples.clear()
+	op._on_rov_event("rov_recovered", {"samples": brought})
+	rov.replace_vehicle()
+	op.mode = ""
+	player.camera.make_current()
+	ok.call(op.cargo.size() == 3 and op.assignments.shipping.size() == 1 and int(op.cargo[0].value) >= 1500, "samples aboard: cargo with values, assignment waits for shipment")
+	# --- D: the transport
+	events.clear()
+	op.clock.minutes = op.logistics.next_arrival - 29.0
+	op._advance(0.0)
+	ok.call(has_ev.call("transport_inbound") and op.logistics.phase(op.clock.minutes) == "inbound", "transport announced (topside, EMMA)")
+	player.place(Transform3D(Basis(Vector3.UP, PI), Vector3(0.2, 0.05, 3.4)))
+	op.watch_arrival()
+	await _wait(1.5)
+	ok.call(op.mode == "cine" and get_viewport().get_camera_3d() == cine and transport.visible, "optional arrival view: cinematic camera on the approaching shuttle")
+	await _wait(4.0)
+	await _shot_to("ops_04_transport_approach")
+	op.handle_key(KEY_SPACE)
+	ok.call(op.mode == "" and get_viewport().get_camera_3d() == player.camera, "Space skips the cinematic")
+	op.clock.minutes = op.logistics.next_arrival
+	op._advance(0.0)
+	await _frames(3)
+	ok.call(op.logistics.docked() and hx.part and has_ev.call("transport_docked") and station._crates[0].visible, "docked at bay 4: the part unloaded as a crate in the wet porch")
+	var c := _look_from(station.to_global(TransportVessel.dock_local() + Vector3(5.0, 2.0, 4.0)), station.to_global(TransportVessel.dock_local()))
+	await _wait(0.5)
+	await _shot_to("ops_05_transport_docked")
+	c.queue_free()
+	player.camera.make_current()
+	player.place(Transform3D(Basis.IDENTITY, station.to_global(Station.BAY_C + Vector3(-1.25, 0.05, -0.3))))
+	player.set_look(PI, -0.3)
+	await _wait(0.5)
+	await _shot_to("ops_06_porch_crates_panel")
+	op.do_action("logistics")
+	op.handle_key(KEY_L)
+	ok.call(op.cargo.is_empty() and op.logistics.loaded.size() == 3, "logistics panel: cargo loaded")
+	await _shot_to("ops_07_logistics_panel")
+	bal = op.economy.balance
+	var value := 0
+	for it in op.logistics.loaded:
+		value += int(it.value)
+	op.handle_key(KEY_D)
+	op.handle_key(KEY_E)
+	ok.call(not op.logistics.docked() and op.economy.balance == bal + value + 15000 and op.assignments.shipping.is_empty() and has_ev.call("transport_departed"), "dispatched: items (%d cr) and the assignment (15,000 cr) paid" % value)
+	op._ship()
+	ok.call(op.economy.balance == bal + value + 15000, "no duplicate payout")
+	# persistence
+	op.save()
+	var d := SaveGame.read(op.save_path)
+	ok.call(int(d.version) == 2 and d.has("economy") and d.has("assignments") and d.has("logistics") and int(d.economy.balance) == op.economy.balance, "save v2 holds funds, assignments, cargo and the transport")
+	# --- site A: a diver takes two samples at the stakes
+	await op.start_new(Scenario.SHELF)
+	ok.call(geology.scenario == Scenario.SHELF and geology.markers().size() == 4, "cold seep at site A with stakes S1-S4")
+	op.start_dive()
+	await _wait(0.5)
+	for d2 in geology.markers().slice(0, 3):
+		diver.global_position = d2.pos + Vector3(0, 0.6, 0)
+		op._dive_sample()
+	ok.call(diver.bag.size() == 2, "a diver carries two samples per dive")
+	var seep: Vector3 = geology.features()[0].pos
+	diver.global_position = seep + Vector3(4.0, 1.8, 4.0)
+	diver._yaw = atan2(4.0, 4.0)
+	diver._pitch = -0.35
+	diver._apply()
+	await _wait(1.5)
+	await _shot_to("ops_08_cold_seep_diving")
+	diver.global_position = diver.hatch
+	op.end_dive()
+	ok.call(op.cargo.size() == 2 and op.journal.samples.size() == 2, "dive samples aboard as cargo and in the sample log")
+
+
+func _smoke_deck(ok: Callable) -> void:
+	deck.set_state([true, false], 0.0)
+	ok.call(Station.BOW_Z - 5.6 > 1.1 and Station.LOCK_A < Station.LOCK_B and station.deck_hatches.size() == 2 and station.shutter_lids.size() == 2, "bow extended %.1f m: lock with two hatches, two shutter lids" % (Station.BOW_Z - 5.6))
+	var msg := deck.request_hatch(1)
+	var both := false
+	for i in 120:
+		await get_tree().physics_frame
+		if deck.hatch_angle(0) < -0.05 and deck.hatch_angle(1) < -0.05:
+			both = true
+	ok.call(msg.begins_with("INTERLOCK") and not both and deck.hatch_open[1] and not deck.hatch_open[0] and deck.hatch_angle(1) < -1.5, "interlock: the aft hatch shuts before the forward hatch opens (%s)" % msg)
+	deck.request_hatch(0)
+	for i in 120:
+		await get_tree().physics_frame
+		if deck.hatch_angle(0) < -0.05 and deck.hatch_angle(1) < -0.05:
+			both = true
+	ok.call(not both and deck.hatch_open[0] and not deck.hatch_open[1], "interlock both ways: never both hatches open")
+	# walk-through: control -> lock -> deck
+	player.stand()
+	player.place(Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.05, (Station.LOCK_A + Station.LOCK_B) * 0.5)))
+	player.set_look(PI, -0.1)
+	await _wait(0.6)
+	await _shot_to("a3_01_lock")
+	deck.request_hatch(1)
+	await _wait(2.0)
+	player.place(Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.05, Station.LOCK_B + 0.35)))
+	player.set_look(PI, -0.05)
+	ok.call(not deck.shutters_open(), "shutters shut before entering")
+	await _wait(0.5)
+	await _shot_to("a3_02_deck_shut")
+	await _wait(3.0)
+	ok.call(deck.shutter > 0.2 and deck.shutter < 0.95, "shutters opening on entering (%.2f)" % deck.shutter)
+	await _shot_to("a3_03_deck_opening")
+	await _wait(4.5)
+	ok.call(deck.shutters_open(), "shutters open")
+	await _shot_to("a3_04_deck_open")
+	# blackout: stationary (power off first, then leave the deck)
+	director.start_blackout()
+	await _wait(4.0)
+	player.place(Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.05, 3.6)))
+	await _wait(5.0)
+	ok.call(deck.shutters_open(), "shutters stay put without main power (%.2f)" % deck.shutter)
+	director.restore_power()
+	await _wait(13.0)
+	ok.call(deck.shutter < 0.05, "shutters close after leaving the deck (%.2f)" % deck.shutter)
+	# overlay needs the open dome
+	player.sit(station.seats[0].eye, station.seats[0].yaw)
+	deck.set_state([false, true], 0.0)
+	op.power.overlay = op.power.overlay_max
+	op.toggle_overlay()
+	ok.call(not op.overlay_on, "overlay refused with the shutters shut")
+	deck.set_state([false, true], 1.0)
+	op.toggle_overlay()
+	ok.call(op.overlay_on, "overlay with the shutters open")
+	op.set_overlay(false, true)
+	player.stand()
+	# exterior views
+	var c := _look_from(station.to_global(Station.DOME_C + Vector3(4.5, 1.6, 5.0)), station.to_global(Station.DOME_C))
+	deck.set_state([false, false], 0.0)
+	await _wait(1.0)
+	await _shot_to("a3_05_ext_shut")
+	deck.set_state([false, false], 0.5)
+	await _wait(0.5)
+	await _shot_to("a3_06_ext_half")
+	deck.set_state([false, false], 1.0)
+	await _wait(0.5)
+	await _shot_to("a3_07_ext_open")
+	c.queue_free()
+	player.camera.make_current()
+
+
+## Operation 002 stage A2: presets apply, persist, keep research life, and
+## a rough frame-time comparison (software renderer here: relative only).
+func _smoke_perf(ok: Callable) -> void:
+	var before := GraphicsSettings.preset
+	var organisms_high := seabed.organisms.size() + life.organisms().size()
+	var results := {}
+	var views := [["control", Vector3(0.0, 0.05, 3.3), PI], ["deck", Vector3(0.0, 0.05, Station.LOCK_B + 0.4), PI]]
+	deck.set_state([false, true], 1.0)
+	for p in ["high", "medium", "low"]:
+		GraphicsSettings.preset = p
+		GraphicsSettings.apply(get_viewport(), env)
+		await set_scenario(scenario, true)
+		_apply_decor()
+		ok.call(seabed.organisms.size() + life.organisms().size() == organisms_high, "%s: research organisms unchanged (%d)" % [p, seabed.organisms.size() + life.organisms().size()])
+		for v in views:
+			player.stand()
+			player.place(Transform3D(Basis(Vector3.UP, v[2]), v[1]))
+			player.set_look(v[2], -0.05)
+			await _wait(2.0)
+			var t0 := Time.get_ticks_usec()
+			var n := 0
+			var dc := 0.0
+			while Time.get_ticks_usec() - t0 < 4000000:
+				await get_tree().process_frame
+				n += 1
+				dc += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+			var ms := float(Time.get_ticks_usec() - t0) / 1000.0 / n
+			results["%s/%s" % [p, v[0]]] = [ms, dc / n]
+			print("PERF %-6s %-8s %.1f ms/frame  %.0f draw calls" % [p, v[0], ms, dc / n])
+			await _shot_to("a2_%s_%s" % [p, v[0]])
+	ok.call(get_viewport().scaling_3d_scale < 0.7 and not env.ssr_enabled and not env.ssao_enabled, "low preset: 67 % render scale, no SSR, no SSAO")
+	ok.call(float(results["low/control"][0]) < float(results["high/control"][0]), "low renders faster than high in the control room (%.1f vs %.1f ms)" % [results["low/control"][0], results["high/control"][0]])
+	# persistence
+	GraphicsSettings.preset = "medium"
+	GraphicsSettings.save_settings()
+	GraphicsSettings._loaded = false
+	GraphicsSettings.preset = "high"
+	ok.call(GraphicsSettings.load_settings() == "medium", "preset persists in user://settings.cfg")
+	GraphicsSettings.preset = before
+	GraphicsSettings.save_settings()
+	GraphicsSettings.apply(get_viewport(), env)
+	hud.toggle_perf()
+	await _wait(0.6)
+	ok.call(hud.perf_visible() and hud.perf_text().contains("draw calls"), "F3 overlay: " + hud.perf_text().replace("\n", " / "))
+	await _shot_to("a2_f3_overlay")
+	hud.toggle_perf()
 
 
 func _smoke_end(fails: Array[String]) -> void:
@@ -817,8 +1338,9 @@ func _smoke_research(ok: Callable) -> void:
 	op.do_action("rov_pilot")
 	ok.call(op.mode == "" and rov.state == RovPilot.State.LOST, "no launch without a vehicle")
 	ok.call(not op.service("rov"), "a lost ROV cannot be serviced")
+	op.economy.balance = maxi(op.economy.balance, 100000)   # O002: a new ROV is bought (60,000 cr)
 	op.order("rov")
-	op.wait_hours(float(op.equipment.delivery_days("rov")) * 24.0 + 1.0)
+	op.wait_hours((float(op.equipment.item("rov").due) - op.clock.minutes) / 60.0 + 0.5)
 	op.install("rov")
 	op.service("rov_tether")
 	await _frames(2)
@@ -919,6 +1441,7 @@ func _shots_op(dir: String, only: String) -> void:
 		rov.replace_vehicle()     # screenshots only: straight back on the cradle
 		# the biosignature overlay at the dome
 		player.sit(station.seats[0].eye, station.seats[0].yaw)
+		deck.set_state([false, true], 1.0)   # O002: the deck shutters stand open (verification)
 		player.set_look(player.look_angles().x + 0.25, 0.02)
 		await _wait(1.0)
 		await snap.call("45a_dome_without_overlay_B")
@@ -946,6 +1469,7 @@ func _shots_op(dir: String, only: String) -> void:
 		await op.start_new(Scenario.SHELF)
 		await _wait(2.0)
 		player.sit(station.seats[0].eye, station.seats[0].yaw)
+		deck.set_state([false, true], 1.0)   # O002: the deck shutters stand open (verification)
 		player.set_look(player.look_angles().x - 0.3, -0.05)
 		op.toggle_overlay()
 		await _wait(3.0)
@@ -1000,6 +1524,7 @@ func _smoke_signs(ok: Callable) -> void:
 	op.handle_key(KEY_H)
 	ok.call(not op.overlay_on, "overlay refuses unless seated at the dome")
 	player.sit(station.seats[0].eye, station.seats[0].yaw)
+	deck.set_state([false, true], 1.0)   # O002: the deck shutters stand open (verification)
 	var r0 := op.power.overlay
 	op.handle_key(KEY_H)
 	await _wait(2.5)
@@ -1009,6 +1534,7 @@ func _smoke_signs(ok: Callable) -> void:
 	ok.call(not op.overlay_on and op._overlay_lv < 0.5, "standing up switches the overlay off")
 	op.power.overlay = 0.5
 	player.sit(station.seats[0].eye, station.seats[0].yaw)
+	deck.set_state([false, true], 1.0)   # O002: the deck shutters stand open (verification)
 	op.handle_key(KEY_H)
 	await _wait(1.0)
 	ok.call(not op.overlay_on and op.power.overlay < 1.0, "the overlay stops when its reserve runs out")
@@ -1119,6 +1645,7 @@ func _shots(dir: String) -> void:
 		if camera_mode:
 			_toggle_camera()
 		player.sit(station.seats[0].eye, station.seats[0].yaw)
+		deck.set_state([false, true], 1.0)   # O002: the deck shutters stand open (verification)
 		player.set_look(player.look_angles().x + 0.5, 0.06)
 		if sc == Scenario.DEEP:
 			shapes.trigger(2, 1.0)

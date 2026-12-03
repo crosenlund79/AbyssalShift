@@ -248,8 +248,8 @@ func _life() -> void:
 	var kinds: Array = []
 	match scenario:
 		Scenario.SHELF:
-			# VP004: a cold-water coral shelf (Desmophyllum / Lophelia reef
-			# patches, bubblegum coral, tall sea-pen meadows on the mud)
+			# coral patches with Japanese red coral trees among white and
+			# orange stony corals, tall sea-pen meadows on the mud
 			_reefs()
 			kinds = [[_sponge(Color(0.85, 0.65, 0.3)), 60], [_sea_fan(Color(0.85, 0.35, 0.25)), 45], [_sea_fan(Color(0.9, 0.75, 0.55)), 35], [_anemone(), 70], [_star(Color(0.85, 0.4, 0.2)), 50], [_cucumber(Color(0.45, 0.32, 0.25)), 25], [_swaying(_tall_pen(Color(0.86, 0.78, 0.82)), 0.09, 1.0), 90], [_brittle(Color(0.75, 0.55, 0.45)), 70]]
 		Scenario.DEEP:
@@ -273,7 +273,12 @@ func _life() -> void:
 				continue
 			var s := _rng.randf_range(0.7, 1.4)
 			xf.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(p.x, h - 0.02, p.y)))
-		_multi(kd[0], xf, "Life").set_instance_shader_parameter("bio", 0.3)
+		var lm := _multi(kd[0], xf, "Life")
+		lm.set_instance_shader_parameter("bio", 0.3)
+		if kd.size() <= 2:
+			lm.set_meta("decor", true)
+			# O002 A2: decorative (not a journal species): thinned on Low
+			lm.multimesh.visible_instance_count = xf.size() if float(GraphicsSettings.value("decor")) >= 1.0 else int(xf.size() * float(GraphicsSettings.value("decor")))
 		if kd.size() > 2:
 			for t in xf:
 				organisms.append({"id": kd[2], "pos": t.origin + Vector3(0, 0.25, 0), "size": 0.6})
@@ -414,8 +419,8 @@ func _reefs() -> void:
 			if _near_rig(p, 1.0):
 				continue
 			var k := 0 if _rng.randf() < 0.55 else (1 if _rng.randf() < 0.6 else 3)
-			if i < 2:
-				k = 2
+			if i < 4:
+				k = 2   # O002: Japanese red coral trees (Corallium japonicum)
 			var s := _rng.randf_range(0.7, 1.7) if k != 2 else _rng.randf_range(0.8, 1.3)
 			var h := height(p.x, p.y)
 			lists[k].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s), Vector3(p.x, h - 0.04, p.y)))

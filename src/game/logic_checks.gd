@@ -12,6 +12,10 @@ static func run(ok: Callable) -> void:
 	_save(ok)
 	_tether(ok)
 	_journal(ok)
+	_economy(ok)
+	_migration(ok)
+	_assignments(ok)
+	_logistics(ok)
 	_emma(ok)
 
 
@@ -28,7 +32,7 @@ static func _clock(ok: Callable) -> void:
 	ok.call(is_equal_approx(c.minutes - m0, 10.0) and is_equal_approx(h, 10.0 / 60.0), "clock: one real minute is ten game minutes")
 	c.minutes = 0.0
 	c.advance_hours(26.5)
-	ok.call(c.day() == 2 and c.text() == "DAY 2  02:30", "clock: advancing time crosses days (%s)" % c.text())
+	ok.call(c.day() == 2 and c.text() == "DAY 2  02:30 JST", "clock: advancing time crosses days (%s)" % c.text())
 
 
 static func _equipment(ok: Callable) -> void:
@@ -103,6 +107,79 @@ static func _save(ok: Callable) -> void:
 	ok.call(not SaveGame.exists(path), "save: slot erased")
 
 
+
+## O002 C: funds, prices, the scrubber advance and the loaner lease.
+static func _economy(ok: Callable) -> void:
+	var e := Economy.new()
+	e.setup()
+	ok.call(e.balance == 40000 and Economy.part_price("scrubber") == 4000 and Economy.part_price("rov_tether") == 6000 and int(Economy.num("new_rov")) == 60000, "economy: 40,000 cr to start, configured prices")
+	ok.call(e.spend(15000, "heat exchanger", 10.0) and e.balance == 25000 and not e.spend(30000, "too much", 11.0) and e.balance == 25000, "economy: purchases paid, refused when the funds fall short")
+	e.balance = 1000
+	ok.call(e.spend_or_advance(4000, "scrubber", 12.0) == "advance" and e.owed == 4000 and e.balance == 1000, "economy: the scrubber is always available (advance, balance never negative)")
+	ok.call(e.earn(10000, "survey", 13.0) == 6000 and e.owed == 0 and e.balance == 7000, "economy: the advance is repaid from the next earnings")
+	e.lease = true
+	ok.call(e.earn(10000, "survey", 14.0) == 7000 and e.balance == 14000, "economy: 30 % of payouts deducted while a loaner ROV is leased")
+	var f := Economy.new()
+	f.from_dict(JSON.parse_string(JSON.stringify(e.to_dict())))
+	ok.call(f.balance == 14000 and f.lease and f.ledger.size() == e.ledger.size() and Economy.credits(1234567) == "1,234,567 cr", "economy: round-trip and formatting")
+
+
+## O002 B: offers, the two-active limit, progress, payment rules, repeats.
+static func _assignments(ok: Callable) -> void:
+	var a := Assignments.new()
+	a.setup(Scenario.SHELF)
+	var per := [AssignmentCatalog.offers(0).size(), AssignmentCatalog.offers(1).size(), AssignmentCatalog.offers(2).size()]
+	var templates := {}
+	for site in 3:
+		for o in AssignmentCatalog.offers(site):
+			templates[o.template] = true
+	ok.call(per.min() >= 6 and templates.size() >= 7 and a.available().size() == 3, "assignments: %s curated offers, %d templates, 3 visible" % [per, templates.size()])
+	ok.call(a.accept("A-PH1") == "" and a.accept("A-EM1") == "" and a.accept("A-GS1") != "", "assignments: at most two active")
+	a.note("species", "grenadier")    # not at this site
+	a.note("species", "herring")
+	a.note("species", "herring")
+	a.note("species", "cod")
+	var r := a.note("species", "minke")
+	ok.call(r.completed.size() == 1 and r.completed[0].id == "A-PH1" and int(r.completed[0].reward) == 8000 and int(r.completed[0].bonus) == 3000 and not r.completed[0].physical, "assignments: photo survey completes on 3 distinct site species, rare-wildlife bonus")
+	ok.call(a.reward_of("A-PH1") == 4000 and a.available().any(func(o: Dictionary) -> bool: return o.id == "A-PH1"), "assignments: routine survey repeatable at half the reward")
+	ok.call(a.abandon("A-EM1") and a.active.is_empty() and a.accept("A-BS1") == "", "assignments: abandoning is free")
+	r = a.note("recover", "microbial_mat")
+	ok.call(r.took == "A-BS1" and r.completed.size() == 1 and r.completed[0].physical and a.shipping.size() == 1, "assignments: physical results wait for shipment")
+	var b := Assignments.new()
+	b.from_dict(JSON.parse_string(JSON.stringify(a.to_dict())), Scenario.SHELF)
+	ok.call(b.shipping.size() == 1 and int(b.done.get("A-PH1", 0)) == 1, "assignments: round-trip")
+
+
+## O002 D: the transport timetable, docking window, skips, no duplicates.
+static func _logistics(ok: Callable) -> void:
+	var l := Logistics.new()
+	l.setup(0.0)
+	var arr := l.next_arrival
+	ok.call(l.update(arr - 40.0).is_empty() and l.update(arr - 29.0) == ["announce"] and l.update(arr - 20.0).is_empty(), "transport: announced once, 30 min ahead")
+	ok.call(is_equal_approx(l.order_eta(arr - 120.0), arr) and is_equal_approx(l.order_eta(arr - 30.0), arr + l.interval()), "transport: orders join the next sailing (cutoff 1 h)")
+	ok.call(l.update(arr) == ["dock"] and l.docked() and l.update(arr + 60.0).is_empty(), "transport: docks once")
+	ok.call(l.update(arr + 121.0) == ["depart"] and not l.docked() and is_equal_approx(l.next_arrival, arr + l.interval()), "transport: leaves after the 2 h window; next in 2 days")
+	var arr2 := l.next_arrival
+	var ev := l.update(arr2 + 500.0, true)
+	ok.call(ev == ["announce", "dock"] and l.docked() and l.depart_at >= arr2 + 530.0, "transport: a long time skip docks it with a grace period")
+	ok.call(l.dispatch(arr2 + 501.0) and l.update(arr2 + 501.0) == ["depart"] and l.trip == 2, "transport: early dispatch")
+
+
+## O002: an Operation 001 save (version 1) migrates to version 2.
+static func _migration(ok: Callable) -> void:
+	var e := EquipmentSet.new()
+	e.setup(false)
+	e.order("heat_exchanger", 100.0)
+	var v1 := {"version": 1, "site": 2, "clock": {"minutes": 4000.0}, "equipment": e.to_dict(), "journal": {"entries": {"cod": {"count": 2}}, "samples": [{"kind": "nodule"}]}, "rov": {"state": "lost"}, "silent": true}
+	var d := SaveGame.migrate(JSON.parse_string(JSON.stringify(v1)))
+	var e2 := EquipmentSet.new()
+	e2.from_dict(d.equipment, false)
+	var eco := Economy.new()
+	eco.from_dict(d.economy)
+	ok.call(int(d.version) == 2 and int(d.site) == 2 and d.journal.entries.has("cod") and d.journal.samples.size() == 1 and d.rov.state == "lost" and d.silent and float(e2.item("heat_exchanger").due) > 0.0 and eco.balance == 40000 and d.has("assignments") and d.has("logistics"), "save: version 1 migrates (progress, journal, equipment, deliveries kept; initial funds)")
+	ok.call(SaveGame.migrate({"version": 2, "economy": {"balance": 5}}).economy.balance == 5, "save: version 2 is left unchanged")
+
+
 static func _tether(ok: Callable) -> void:
 	var t := TetherModel.new()
 	t.reset(Vector3.ZERO, Vector3(0, -2, 0))
@@ -146,7 +223,7 @@ static func _journal(ok: Callable) -> void:
 	j.add_sample("nodule", 5942.0, "DAY 2  10:00", 2)
 	var k := Journal.new()
 	k.from_dict(JSON.parse_string(JSON.stringify(j.to_dict())))
-	ok.call(k.count() == 1 and k.samples.size() == 1 and k.page_text(1).contains("Manganese nodule") and k.page_text(0).contains("Gadus morhua"), "journal: entries and samples round-trip, pages render")
+	ok.call(k.count() == 1 and k.samples.size() == 1 and k.page_text(1).contains("Manganese nodule") and k.page_text(0).contains("Branchiostegus japonicus"), "journal: entries and samples round-trip, pages render")
 
 
 static func _emma(ok: Callable) -> void:

@@ -34,9 +34,14 @@ func hour_of_day() -> float:
 	return fmod(minutes, 1440.0) / 60.0
 
 
+## Rig and topside keep Japan Standard Time (O002: Izu-Ogasawara).
 func text() -> String:
+	return "DAY %d  %s JST" % [day(), hm()]
+
+
+func hm() -> String:
 	var m := int(minutes) % 1440
-	return "DAY %d  %02d:%02d" % [day(), m / 60, m % 60]
+	return "%02d:%02d" % [m / 60, m % 60]
 
 
 func greeting() -> String:

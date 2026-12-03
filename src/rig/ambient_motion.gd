@@ -103,7 +103,7 @@ func update(dt: float, p_power: float, p_tape: bool) -> void:
 			(r as Node3D).rotate_object_local(Vector3.BACK, -3.2 * dt)
 
 
-## The wall clock keeps ship's time (UTC); the second hand steps with a
+## The wall clock keeps rig time (JST); the second hand steps with a
 ## small overshoot like a quartz movement.
 func _clock() -> void:
 	if station.clock_hands.size() < 3:

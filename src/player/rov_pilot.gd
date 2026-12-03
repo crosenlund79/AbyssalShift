@@ -36,6 +36,8 @@ var samples: Array = []         ## aboard: {kind, depth, time}
 var winch_y := CRADLE_Y
 var speed := 1.8
 var rating := 6500.0
+var loaner := false          ## O002: leased loaner ROV (slower, dimmer, 2-sample basket, no zoom)
+var _base_speed := 1.8
 var _pivot: Node3D
 var _lights: Array[SpotLight3D] = []
 var _fill: OmniLight3D
@@ -62,6 +64,7 @@ var _t := 0.0
 func setup(p_station: Station) -> void:
 	station = p_station
 	speed = GameConfig.num("rov", "speed", 1.8)
+	_base_speed = speed
 	rating = GameConfig.num("rov", "depth_rating", 6500.0)
 	body = Node3D.new()
 	body.name = "Tethys"
@@ -157,7 +160,7 @@ func state_name() -> String:
 ## Winch down through the moon pool. Returns "" or the reason it cannot.
 func launch() -> String:
 	if state == State.LOST:
-		return "No vehicle on the cradle: TETHYS was lost. Order a replacement on the ROV panel."
+		return "No vehicle on the cradle: the ROV was lost. Buy a new one or lease a loaner on the ROV panel."
 	if failed:
 		return "The ROV is out of service. Service it on the ROV panel first."
 	if state != State.STOWED:
@@ -206,15 +209,15 @@ func _set_lights(level: int) -> void:
 	light_level = level
 	for l in _lights:
 		l.visible = level > 0
-		l.light_energy = [0.0, 2.6, 6.5][level]
-		l.spot_range = [0.0, 14.0, 24.0][level]
+		l.light_energy = [0.0, 2.6, 6.5][level] * (0.5 if loaner else 1.0)
+		l.spot_range = [0.0, 14.0, 24.0][level] * (0.7 if loaner else 1.0)
 	_fill.visible = level > 0
 	_fill.light_energy = 0.15 * level
 	_mesh.set_instance_shader_parameter("lamp_glow", 1.0 if level > 0 else 0.0)
 
 
 func set_zoom(z: float) -> void:
-	zoom = clampf(z, 1.0, 4.0)
+	zoom = 1.0 if loaner else clampf(z, 1.0, 4.0)
 	camera.fov = 70.0 / zoom
 
 
@@ -252,7 +255,32 @@ func claw_point() -> Vector3:
 
 
 func basket_full() -> bool:
-	return samples.size() >= int(GameConfig.num("rov", "basket", 4.0))
+	return basket_count() >= basket_size()
+
+
+## Samples in the basket (gas sampler bottles not counted).
+func basket_count() -> int:
+	var n := 0
+	for s in samples:
+		if not s.get("gas", false):
+			n += 1
+	return n
+
+
+func gas_count() -> int:
+	return samples.size() - basket_count()
+
+
+func basket_size() -> int:
+	return int(GameConfig.num("rov", "loaner_basket", 2.0)) if loaner else int(GameConfig.num("rov", "basket", 4.0))
+
+
+## O002: the loaner ROV (while the lease lasts) or the operation's own.
+func set_loaner(on: bool) -> void:
+	loaner = on
+	speed = _base_speed * (GameConfig.num("rov", "loaner_speed", 0.65) if on else 1.0)
+	set_zoom(zoom)
+	_set_lights(light_level)
 
 
 ## A new vehicle from a delivery replaces the lost one.
@@ -510,10 +538,10 @@ func hud_text(clock_text: String) -> String:
 	if state == State.LOST:
 		return "TETHYS  ROV CAM 1\n\n                    NO SIGNAL  ·  TETHER PARTED\n\n[E] leave the pilot station"
 	var p := body.global_position if body.visible else dock()
-	var t := "TETHYS  ROV CAM 1   ● REC   %s\n" % clock_text
+	var t := ("LOANER ROV  CAM 1   ● REC   %s\n" if loaner else "TETHYS  ROV CAM 1   ● REC   %s\n") % clock_text
 	t += "DEPTH %s M (RATED %d)   ALT %.1f M   HDG %03d°\n" % [DisplayPanel._thousands(site_depth - p.y), int(rating), altitude() if body.visible else 0.0, int(heading_deg())]
 	t += "TETHER %d / %d M   SNAGS %d   %s %d %%\n" % [int(tether.path_length(p)) if body.visible else 0, int(tether.length), tether.snags.size(), tether.risk_text(), int(tether.risk * 100.0)]
-	t += "LIGHTS %s   ZOOM %.1f×   BASKET %d / %d" % [["OFF", "LOW", "HIGH"][light_level], zoom, samples.size(), int(GameConfig.num("rov", "basket", 4.0))]
+	t += "LIGHTS %s   ZOOM %s   BASKET %d / %d   GAS %d / %d" % [["OFF", "LOW", "HIGH"][light_level], "N/A (LOANER)" if loaner else "%.1f×" % zoom, basket_count(), basket_size(), gas_count(), int(GameConfig.num("rov", "gas_bottles", 2.0))]
 	match state:
 		State.LAUNCHING:
 			t += "\nWINCH: LOWERING THROUGH THE MOON POOL"
@@ -525,6 +553,8 @@ func hud_text(clock_text: String) -> String:
 			t += "\nON THE CRADLE"
 	if failed and state == State.OUT:
 		t += "\nROV FAULT: NO THRUST  ·  [R] winch it home"
+	if state == State.OUT:
+		t += "\n[G] claw sample  ·  [V] gas sampler  ·  [Q] photograph  ·  [F] lights  ·  [R] recover  ·  [E] leave"
 	return t
 
 

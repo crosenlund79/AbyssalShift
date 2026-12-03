@@ -285,7 +285,7 @@ static func _leaf(k: MeshKit, p: Vector3, n: Vector3, along: Vector3, s: float, 
 	k.ellipsoid(p + b * Vector3(s * 0.08, 0.0012, s * 0.5), Vector3(s * 0.08, 0.0008, s * 0.3), "plastic", Color(0.78, 0.74, 0.32), b * Basis(Vector3.UP, 0.25), 6)
 
 
-## Wall clock (UTC, ship's time) - case and dial; hands are separate kinds.
+## Wall clock (JST, rig and topside time) - case and dial; hands are separate kinds.
 static func _clock(k: MeshKit, d: Array) -> void:
 	k.lathe(MeshKit._frame(Vector3(0, 0, 0), Vector3(0, 0, 0.045)), PackedVector2Array([Vector2(0.0, 0.0), Vector2(0.13, 0.0), Vector2(0.135, 0.01), Vector2(0.135, 0.04), Vector2(0.125, 0.045), Vector2(0.118, 0.042)]), "paint", Color(0.12, 0.12, 0.13), 40)
 	k.cyl(Vector3(0, 0, 0.02), Vector3(0, 0, 0.032), 0.118, "paper", Color(0.94, 0.93, 0.88), 40, 0.0)
@@ -294,7 +294,7 @@ static func _clock(k: MeshKit, d: Array) -> void:
 		var big := i % 5 == 0
 		var r := 0.1 if big else 0.105
 		k.box(Vector3(sin(a) * r, cos(a) * r, 0.0325), Vector3(0.004 if big else 0.0015, 0.016 if big else 0.006, 0.001), "paint", Color(0.08, 0.08, 0.08), 0.0, Basis(Vector3.BACK, -a))
-	RigProps.text(d, Transform3D(Basis.IDENTITY, Vector3(0, 0.045, 0.0335)), "UTC", 22, Color(0.15, 0.15, 0.15))
+	RigProps.text(d, Transform3D(Basis.IDENTITY, Vector3(0, 0.045, 0.0335)), "JST", 22, Color(0.15, 0.15, 0.15))
 	RigProps.text(d, Transform3D(Basis.IDENTITY, Vector3(0, -0.05, 0.0335)), "SHIP'S TIME", 14, Color(0.4, 0.15, 0.1))
 	k.cyl(Vector3(0, 0, 0.032), Vector3(0, 0, 0.042), 0.006, "metal", RigProps.DARK, 10)
 

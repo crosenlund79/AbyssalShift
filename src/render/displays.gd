@@ -43,7 +43,7 @@ func setup(faces: Array, feed: Texture2D) -> void:
 ## Redraw nearby displays; all of them once in a while.
 func tick(dt: float, viewer: Vector3, force := false) -> void:
 	_acc += dt
-	if _acc < RATE and not force:
+	if _acc < float(GraphicsSettings.value("display_rate")) and not force:
 		return
 	var step := _acc
 	_acc = 0.0

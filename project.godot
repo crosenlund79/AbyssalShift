@@ -54,7 +54,7 @@ bio_overlay={
 }
 bio_dome={
 "type": "vec4",
-"value": Vector4(0, 0.85, 5.6, 1.35)
+"value": Vector4(0, 0.85, 6.8, 1.35)
 }
 bio_glass={
 "type": "float",

@@ -13,7 +13,9 @@ extends RefCounted
 ##      and/or template_step_<n>.ogg (ElevenLabs recordings made for this build);
 ##      EMMA's voice fragments are packaged under their own names, e.g.
 ##      res://assets/audio/emma/EMMA_System_Offline.wav
-## Invalid overrides are skipped with a warning. Results are cached.
+## Pictures (Operation 002: the menu backdrop) resolve the same way under
+## graphics/ (PNG or JPG). Invalid overrides are skipped with a warning.
+## Results are cached.
 
 const AUDIO_DIR := "audio"
 const GRAPHICS_DIR := "graphics"
@@ -113,6 +115,40 @@ static func pick_variant(logical_name: String, count: int) -> int:
 		k += 1
 	_last_pick[logical_name] = k
 	return k
+
+
+## A replaceable picture: <override_root>/graphics/<name>.png (or .jpg),
+## else the packaged res://assets/graphics/<dir>/template_<name>.png|jpg.
+## Null when neither exists. Cached like the sounds.
+const GRAPHIC_EXTENSIONS: Array[String] = ["png", "jpg"]
+static var _textures := {}
+
+
+func get_texture(logical_name: String) -> Texture2D:
+	var key := override_root + "|" + logical_name
+	if _textures.has(key):
+		return _textures[key]
+	var tex: Texture2D = null
+	for ext in GRAPHIC_EXTENSIONS:
+		var path := override_root.path_join(GRAPHICS_DIR).path_join(logical_name + "." + ext)
+		if not FileAccess.file_exists(path):
+			continue
+		var img := Image.load_from_file(path)
+		if img == null or img.is_empty():
+			push_warning("AssetResolver: invalid graphics override '%s'; ignored." % path)
+			continue
+		tex = ImageTexture.create_from_image(img)
+		break
+	if tex == null:
+		var dir := logical_name.get_base_dir()
+		for ext in GRAPHIC_EXTENSIONS:
+			var fb := GRAPHICS_FALLBACK_ROOT.path_join(dir).path_join("template_" + logical_name.get_file() + "." + ext)
+			if ResourceLoader.exists(fb):
+				tex = load(fb) as Texture2D
+				if tex:
+					break
+	_textures[key] = tex
+	return tex
 
 
 static func set_looping(s: AudioStream) -> void:

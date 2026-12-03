@@ -1,28 +1,29 @@
 class_name Journal
 extends RefCounted
-## Operation 001 research journal: a fixed reference catalogue of the
-## organisms at the three sites (predefined scientific notes; nothing is
+## Research journal: a fixed reference catalogue of the organisms at the
+## three Izu-Ogasawara sites (O002: regional species; ids unchanged so O001
+## journals load as they are) (predefined scientific notes; nothing is
 ## generated), the operator's documented sightings with their photographs,
 ## and the samples the ROV brought back. Pure data; saved with the shift.
 
 ## id -> name, latin, site (Scenario), notes. Ordered by site.
 const SPECIES := {
-	"herring": {"name": "Atlantic herring", "latin": "Clupea harengus", "site": 0,
-		"notes": "Schooling planktivore of the shelf. Schools tighten and turn as one when a light or a predator approaches; the silver flanks reflect the floodlights. Feeds on copepods in the water column and moves vertically with the light."},
-	"saithe": {"name": "Saithe", "latin": "Pollachius virens", "site": 0,
-		"notes": "Fast, dark-backed gadoid hunting in loose groups over the reef patches. Opportunistic predator of herring and krill; commonly found around structures such as wrecks, rigs and coral mounds."},
-	"cod": {"name": "Atlantic cod", "latin": "Gadus morhua", "site": 0,
-		"notes": "Large demersal gadoid with a pale lateral line and a chin barbel used to sense prey in the sediment. Solitary near the bottom here; slow and unafraid unless disturbed by sudden light."},
-	"thornback_ray": {"name": "Thornback ray", "latin": "Raja clavata", "site": 0,
-		"notes": "Skate of sandy and muddy bottoms. Rests partly buried and glides off with slow undulations of the pectoral fins when approached. Thorn-like denticles along the back and tail."},
-	"lions_mane": {"name": "Lion's mane jellyfish", "latin": "Cyanea capillata", "site": 0,
-		"notes": "Large scyphozoan jellyfish trailing a dense curtain of stinging tentacles. Drifts with the current; small fish sometimes shelter among the tentacles. Do not approach while diving."},
-	"lophelia": {"name": "Lophelia reef coral", "latin": "Desmophyllum pertusum", "site": 0,
-		"notes": "Reef-building cold-water stony coral without symbiotic algae: it feeds on particles and zooplankton carried by the current. Grows a few millimetres a year; these patches are centuries old. Living tips are white to orange over dead framework."},
-	"minke": {"name": "Minke whale", "latin": "Balaenoptera acutorostrata", "site": 0,
-		"notes": "The smallest North Atlantic rorqual, still about eight metres long. Passes the rig now and then on its way between feeding grounds; curious about stationary objects. Rare at the bottom; record the time of every sighting."},
-	"grenadier": {"name": "Roundnose grenadier", "latin": "Coryphaenoides rupestris", "site": 1,
-		"notes": "Rattail of the continental slope. Hangs head-down over the ooze with a long tapering tail, feeding on small crustaceans. Slow-growing and long-lived: individuals can exceed sixty years."},
+	"herring": {"name": "Japanese jack mackerel", "latin": "Trachurus japonicus", "site": 0,
+		"notes": "Schooling carangid of the Kuroshio shelf (aji). Schools tighten and turn as one when a light or a predator approaches; the bony scutes along the lateral line catch the floodlights. Feeds on zooplankton and moves up and down with the light."},
+	"saithe": {"name": "Japanese amberjack", "latin": "Seriola quinqueradiata", "site": 0,
+		"notes": "Fast, streamlined jack (buri) hunting in loose groups over the reef patches, a yellow stripe along the flank. Follows the warm water north and south along the arc; preys on jack mackerel and squid around any structure, the rig included."},
+	"cod": {"name": "Red tilefish", "latin": "Branchiostegus japonicus", "site": 0,
+		"notes": "Pink-red demersal fish (amadai) with a steep forehead, living alone over mud and sand where it digs burrows. Slow and unafraid near the bottom unless disturbed by sudden light; a prized catch around the Izu Islands."},
+	"thornback_ray": {"name": "Red stingray", "latin": "Hemitrygon akajei", "site": 0,
+		"notes": "Stingray of sandy and muddy bottoms, brown above with orange margins below. Rests partly buried and glides off with slow undulations of the pectoral discs when approached. A venomous spine on the tail: give it room when diving."},
+	"lions_mane": {"name": "Nozaki's jellyfish", "latin": "Cyanea nozakii", "site": 0,
+		"notes": "Large scyphozoan jellyfish of East Asian waters trailing a dense curtain of stinging tentacles. Drifts with the current; juvenile fish sometimes shelter among the tentacles. Do not approach while diving."},
+	"lophelia": {"name": "Japanese red coral", "latin": "Corallium japonicum", "site": 0,
+		"notes": "Precious octocoral (aka-sango) of the Izu and Ogasawara Islands, growing a few millimetres a year as red trees on rock among white and orange stony corals. Colonies here are centuries old and protected: record and photograph, take nothing living."},
+	"minke": {"name": "Bryde's whale", "latin": "Balaenoptera brydei", "site": 0,
+		"notes": "Tropical and warm-temperate rorqual of the Kuroshio with three ridges on the rostrum; adults reach about fourteen metres, the young animal seen here about eight. Passes the rig now and then while following schools of fish; curious about stationary objects. Record the time of every sighting."},
+	"grenadier": {"name": "Pacific grenadier", "latin": "Coryphaenoides acrolepis", "site": 1,
+		"notes": "Rattail of the North Pacific slope. Hangs head-down over the ooze with a long tapering tail, feeding on small crustaceans and carrion. Slow-growing and long-lived."},
 	"atolla": {"name": "Atolla jellyfish", "latin": "Atolla wyvillei", "site": 1,
 		"notes": "Deep red coronate jellyfish of the midwater. When attacked it produces a ring of blue bioluminescent flashes, the 'burglar alarm', thought to attract larger predators to its attacker. Also drifts down to the abyss."},
 	"sixgill": {"name": "Bluntnose sixgill shark", "latin": "Hexanchus griseus", "site": 1,
@@ -33,8 +34,8 @@ const SPECIES := {
 		"notes": "Octocoral fan with white calcite segments joined by dark proteinaceous nodes, like bamboo. Its growth rings record the chemistry of the deep water over centuries."},
 	"amphipod": {"name": "Giant scavenging amphipod", "latin": "Eurythenes gryllus", "site": 2,
 		"notes": "Abyssal crustacean that finds carrion by smell within minutes and swarms over it. Several centimetres long; one of the first arrivals at any food fall on the plain."},
-	"snailfish": {"name": "Abyssal snailfish", "latin": "Liparidae", "site": 2,
-		"notes": "Pale, tadpole-shaped fish with soft gelatinous flesh and no scales, adapted to extreme pressure. Feeds on amphipods. Snailfish are the deepest-living fishes known, found down into the trenches."},
+	"snailfish": {"name": "Izu-Ogasawara snailfish", "latin": "Pseudoliparis belyaevi", "site": 2,
+		"notes": "Pale, tadpole-shaped snailfish with soft gelatinous flesh and no scales, adapted to extreme pressure. This genus holds the depth record for fishes, filmed below 8,000 m in the Izu-Ogasawara Trench. Feeds on amphipods."},
 	"sea_pig": {"name": "Sea pig", "latin": "Scotoplanes globosa", "site": 2,
 		"notes": "Deep-sea cucumber walking on enlarged tube feet across the sediment, eating the organic film on the surface. Often in groups facing the current to smell fresh food falls."},
 	"xenophyophore": {"name": "Xenophyophore", "latin": "Xenophyophorea", "site": 2,
@@ -46,10 +47,25 @@ const SAMPLES := {
 	"sediment": {"name": "Sediment core", "notes": "Push core of the surface sediment: grain size, organic content, meiofauna."},
 	"rock": {"name": "Rock sample", "notes": "Loose rock from an outcrop: lithology and encrusting fauna."},
 	"nodule": {"name": "Manganese nodule", "notes": "Polymetallic nodule from the plain: concentric layers grown over millions of years."},
-	"lophelia": {"name": "Lophelia coral fragment", "notes": "Dead coral framework (no living polyps taken): growth bands and associated fauna."},
+	"lophelia": {"name": "Coral rubble fragment", "notes": "Dead coral rubble from below a reef patch (nothing living taken; red coral is never sampled): growth bands and associated fauna."},
 	"glass_sponge": {"name": "Glass sponge spicules", "notes": "Loose silica spicules from the sediment around a glass sponge."},
 	"bamboo_coral": {"name": "Bamboo coral fragment", "notes": "A broken-off, dead segment found below a colony: growth-ring dating."},
+	# O002 geology and seep / vent samples
+	"barite": {"name": "Barite crystals", "notes": "Bladed barium-sulphate crystals precipitated where seep fluids meet sea water: a record of past fluid flow."},
+	"quartz": {"name": "Quartz-barite crystal cluster", "notes": "Clear quartz and barite grown in a cavity of the vent mound: fluid temperature from inclusions."},
+	"sulfide": {"name": "Massive sulfide", "notes": "Heavy chimney sulfide (sphalerite, galena, chalcopyrite with barite): metal content and growth history of the vent."},
+	"cobalt_crust": {"name": "Cobalt-rich crust", "notes": "Ferromanganese crust grown over rock at a millimetre per million years: cobalt, nickel and rare-earth content."},
+	"carbonate": {"name": "Seep carbonate", "notes": "Authigenic carbonate cemented by methane-oxidising microbes: isotopes date the seep's activity."},
+	"microbial_mat": {"name": "Microbial mat sample", "notes": "Scraped mat of sulphur-oxidising bacteria with the sediment beneath: chemosynthetic community analysis."},
+	"seep_clams": {"name": "Seep clam shells", "notes": "Empty vesicomyid clam shells from the seep margin (no live animals taken): shell chemistry and age."},
+	"gas_seep": {"name": "Seep gas sample", "notes": "Pressure-tight bottle of seep gas: methane origin from carbon and hydrogen isotopes."},
+	"gas_vent": {"name": "Vent fluid gas sample", "notes": "Pressure-tight bottle of fluid from the vent orifice: dissolved gases and temperature history."},
+	# rare finds (one per site)
+	"fossil_slab": {"name": "Fossil seep slab (rare find)", "notes": "Carbonate slab packed with fossil seep clams: an older seep, active long before this one."},
+	"chimney_spire": {"name": "Intact chimney spire (rare find)", "notes": "A toppled, unbroken sulfide spire with its inner conduits preserved: the whole growth sequence in one piece."},
+	"shark_tooth": {"name": "Shark-tooth nodule (rare find)", "notes": "A manganese nodule grown around a fossil shark tooth, its nucleus visible at a broken edge."},
 }
+const RARE_SAMPLES := ["fossil_slab", "chimney_spire", "shark_tooth"]
 
 var entries := {}        ## id -> {time, method, depth, photo, count}
 var order: Array = []    ## ids in the order they were first documented

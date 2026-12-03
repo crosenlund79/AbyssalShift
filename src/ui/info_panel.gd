@@ -10,6 +10,7 @@ var _title: Label
 var _body: RichTextLabel
 var _photo: TextureRect
 var _hints: Label
+var card: InspectCard   ## OBS-005: graphical equipment inspection
 var kind := ""          ## what is shown: "overview", "inspect:<group>", "journal", ""
 
 
@@ -53,6 +54,11 @@ func _ready() -> void:
 	_body.add_theme_color_override("default_color", Color(0.82, 0.9, 0.86))
 	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(_body)
+	card = InspectCard.new()
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.visible = false
+	v.add_child(card)
 	_hints = Label.new()
 	_hints.add_theme_font_size_override("font_size", 15)
 	_hints.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
@@ -68,6 +74,20 @@ func show_page(p_kind: String, title: String, bbcode: String, hints: String, pho
 	_hints.text = hints
 	_photo.texture = photo
 	_photo.visible = photo != null
+	_body.visible = true
+	card.visible = false
+	visible = true
+
+
+## The graphical inspection card in place of the text body.
+func show_card(p_kind: String, title: String, items: Array, footer: Array, hints: String) -> void:
+	kind = p_kind
+	_title.text = title
+	_hints.text = hints
+	_photo.visible = false
+	_body.visible = false
+	card.visible = true
+	card.set_items(items, footer)
 	visible = true
 
 

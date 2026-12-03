@@ -15,6 +15,7 @@ var input_enabled := true
 var camera: Camera3D
 var lamp: SpotLight3D
 var seabed: Seabed
+var bag: Array = []       ## O002: samples carried this dive (at most [dive] samples)
 var site_depth := 100.0
 var hatch := Vector3.ZERO       ## just outside the diver hatch (world)
 var range_m := 60.0
@@ -65,6 +66,7 @@ func enter(p_hatch: Vector3, yaw: float) -> void:
 	_pitch = -0.1
 	_vel = Vector3.ZERO
 	_warned = false
+	bag = []
 	_apply()
 	active = true
 	visible = true
@@ -149,7 +151,8 @@ func tick(dt: float) -> void:
 func hud_text(clock_text: String) -> String:
 	var t := "DIVE COMPUTER   %s\n" % clock_text
 	t += "DEPTH %.1f M   HDG %03d°   HATCH %d M%s\n" % [depth(), int(heading_deg()), int(distance_to_hatch()), "  ·  RANGE LIMIT" if distance_to_hatch() > range_m * 0.9 else ""]
-	t += "LAMP %s" % ("ON" if lamp.visible else "OFF")
+	t += "LAMP %s   SAMPLE BAG %d / %d" % ["ON" if lamp.visible else "OFF", bag.size(), int(GameConfig.num("dive", "samples", 2.0))]
+	t += "\n[G] take a sample at a marked stake  ·  [Q] photograph  ·  [F] lamp"
 	if near_hatch():
 		t += "\n[E] lock in through the diver hatch"
 	return t
