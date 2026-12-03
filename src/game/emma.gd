@@ -5,9 +5,9 @@ extends Node
 ## prerecorded fragments through templates: no language model, no runtime
 ## speech synthesis. Each fragment is the logical sound
 ## "emma/EMMA_<Category>_<Name>" resolved through the AssetResolver (user
-## override in custom/audio/emma/, or the packaged recording); a fragment
-## without a recording is shown as its subtitle only (placeholder until the
-## voice recordings are approved and produced).
+## override in custom/audio/emma/, or the packaged recording made in
+## Operation 002, assets/audio/emma/template_EMMA_*.ogg); every line is also
+## subtitled, and a fragment without any recording falls back to its subtitle.
 ## Priorities: 0 routine, 1 information, 2 warning, 3 critical. Warnings and
 ## critical messages interrupt routine speech; each kind has a cooldown.
 ## Without supplemental power EMMA is offline: only the low-power circuit

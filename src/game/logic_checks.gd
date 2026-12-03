@@ -142,7 +142,10 @@ static func _assignments(ok: Callable) -> void:
 	var r := a.note("species", "minke")
 	ok.call(r.completed.size() == 1 and r.completed[0].id == "A-PH1" and int(r.completed[0].reward) == 8000 and int(r.completed[0].bonus) == 3000 and not r.completed[0].physical, "assignments: photo survey completes on 3 distinct site species, rare-wildlife bonus")
 	ok.call(a.reward_of("A-PH1") == 4000 and a.available().any(func(o: Dictionary) -> bool: return o.id == "A-PH1"), "assignments: routine survey repeatable at half the reward")
-	ok.call(a.abandon("A-EM1") and a.active.is_empty() and a.accept("A-BS1") == "", "assignments: abandoning is free")
+	ok.call(a.abandon("A-EM1") and a.active.is_empty() and a.available().any(func(o: Dictionary) -> bool: return o.id == "A-EM1") and a.accept("A-EM1") == "", "assignments: abandoning is free (back on offer)")
+	a.abandon("A-EM1")
+	a.done["A-GS1"] = 1   # a finished one-off makes room for the next offer
+	ok.call(a.available().any(func(o: Dictionary) -> bool: return o.id == "A-BS1") and a.accept("A-BS1") == "", "assignments: later offers appear as earlier ones are done")
 	r = a.note("recover", "microbial_mat")
 	ok.call(r.took == "A-BS1" and r.completed.size() == 1 and r.completed[0].physical and a.shipping.size() == 1, "assignments: physical results wait for shipment")
 	var b := Assignments.new()
@@ -193,6 +196,7 @@ static func _tether(ok: Callable) -> void:
 	ok.call(t.risk > 0.1 and t.risk < 0.35 and ev.is_empty(), "tether: descending after a snag builds risk (%d %%)" % int(t.risk * 100.0))
 	ev = t.update(0.1, p + Vector3(0, -5, 0), false)
 	ok.call(t.stage == 1 and "warning" in ev, "tether: obstruction warning")
+	ok.call(t.strain() > 0.3 and t.strain_bar().length() == 12 and t.advice(p + Vector3(0, -5, 0)).contains("BEARING"), "tether feedback: strain %s and snag guidance" % t.strain_bar())
 	var climbed := t.risk
 	t.update(0.1, p + Vector3(0, -3, 0), false)
 	ok.call(t.risk < climbed, "tether: climbing eases the risk")
@@ -244,3 +248,13 @@ static func _emma(ok: Callable) -> void:
 			missing.append(id)
 	ok.call(missing.is_empty() and Emma.FRAGMENTS.has("EMMA_System_Offline"), "EMMA: every species and equipment item can be named; offline line present %s" % [missing])
 	ok.call(Emma.text_of(["EMMA_Word_Warning", "EMMA_Equipment_Scrubber", "EMMA_Condition_Failed"]) == "Warning. The CO2 scrubber has failed.", "EMMA: fragments assemble into a sentence")
+	# O002: every fragment has its packaged recording (resolver fallback level)
+	var silent := []
+	var longest := 0.0
+	for id in Emma.FRAGMENTS:
+		var st := load(AssetResolver.fallback_path(Emma.sound_name(id))) as AudioStream if ResourceLoader.exists(AssetResolver.fallback_path(Emma.sound_name(id))) else null
+		if st == null or st.get_length() < 0.3:
+			silent.append(id)
+		else:
+			longest = maxf(longest, st.get_length())
+	ok.call(silent.is_empty(), "EMMA: all %d fragments recorded and packaged (longest %.1f s) %s" % [Emma.FRAGMENTS.size(), longest, silent.slice(0, 5)])

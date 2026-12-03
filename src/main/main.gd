@@ -941,6 +941,15 @@ func _smoke_ops(ok: Callable) -> void:
 			if e[0] == k:
 				return true
 		return false
+	# O002 A1 menu backdrop source: the rig in the dark, no HUD
+	if _args.get("shotdir", "") != "":
+		hud.visible = false
+		var bc := _look_from(station.to_global(Vector3(10.5, 1.2, 15.0)), station.to_global(Vector3(-0.5, -0.6, 1.5)))
+		await _wait(2.0)
+		await _shot_to("ops_00_menu_backdrop")
+		bc.queue_free()
+		player.camera.make_current()
+		hud.visible = true
 	# --- C: funds, priced orders, the scrubber advance, the loaner lease
 	ok.call(op.economy.balance == 40000 and op.funds_line().contains("40,000 cr"), "funds: 40,000 cr at the start of the shift")
 	op.order("heat_exchanger")
@@ -974,6 +983,8 @@ func _smoke_ops(ok: Callable) -> void:
 	op._comms_sel = 2
 	op.handle_key(KEY_ENTER)                                  # third: refused
 	ok.call(op.assignments.active.size() == 2 and op.assignments.is_active("B-EM1"), "two assignments accepted at the console, a third refused")
+	await _wait(0.3)
+	ok.call(op.emma.is_speaking() and op.emma._player.playing and op.emma._player.stream != null and not op.emma.current.get("placeholder", false), "EMMA speaks with her recorded voice (%s)" % (op.emma.text_of(op.emma.current.frags) if op.emma.is_speaking() else "silent"))
 	await _shot_to("ops_01_comms_assignments")
 	op.handle_key(KEY_2)
 	await _shot_to("ops_02_comms_store")

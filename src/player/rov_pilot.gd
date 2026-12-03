@@ -47,6 +47,7 @@ var _arm_t := -1.0
 var _arm_cb := Callable()
 var _cable: MeshInstance3D
 var _cable_t := 0.0
+var _strain_step := 0          ## O002: last strain tenth that creaked
 var _yaw := -PI * 0.5
 var _tilt := -0.22
 var _vel := Vector3.ZERO
@@ -343,6 +344,7 @@ func _deploy(at: Vector3, yaw: float) -> void:
 	body.visible = true
 	_cable.visible = true
 	tether.reset(anchor(), at)
+	_strain_step = 0
 	_cable_t = 0.0
 
 
@@ -456,6 +458,11 @@ func _tether(dt: float) -> void:
 				_lose()
 				return
 			event.emit("tether_" + e, {"snags": tether.snags.size()})
+		# O002 feedback: a creak each time the strain climbs another step
+		var step := int(tether.strain() * 10.0)
+		if step > _strain_step and step > 0:
+			event.emit("tether_strain", {"strain": tether.strain()})
+		_strain_step = step
 	_cable_t -= dt
 	if _cable_t <= 0.0:
 		_cable_t = 0.2
@@ -493,7 +500,16 @@ func _draw_cable() -> void:
 			path.append(q)
 	path.append(nodes[-1])
 	var k := MeshKit.new()
-	k.tube(path, 0.016, "rubber", RigProps.ORANGE, 6)
+	# O002 feedback: the cable shows its state (orange clear, amber
+	# obstructed, red damaged) and each snag point carries a marker lamp
+	var col := RigProps.ORANGE
+	if tether.stage >= 2:
+		col = Color(0.85, 0.12, 0.08)
+	elif tether.stage == 1:
+		col = Color(1.0, 0.72, 0.1)
+	k.tube(path, 0.016, "rubber", col, 6)
+	for i in range(1, nodes.size() - 1):
+		k.indicator(nodes[i] + Vector3(0, 0.05, 0), Vector3.UP, 0.07, Color(1.0, 0.25, 0.1) if i == nodes.size() - 2 else Color(1.0, 0.6, 0.15))
 	_cable.mesh = k.build()
 
 
@@ -540,7 +556,10 @@ func hud_text(clock_text: String) -> String:
 	var p := body.global_position if body.visible else dock()
 	var t := ("LOANER ROV  CAM 1   ● REC   %s\n" if loaner else "TETHYS  ROV CAM 1   ● REC   %s\n") % clock_text
 	t += "DEPTH %s M (RATED %d)   ALT %.1f M   HDG %03d°\n" % [DisplayPanel._thousands(site_depth - p.y), int(rating), altitude() if body.visible else 0.0, int(heading_deg())]
-	t += "TETHER %d / %d M   SNAGS %d   %s %d %%\n" % [int(tether.path_length(p)) if body.visible else 0, int(tether.length), tether.snags.size(), tether.risk_text(), int(tether.risk * 100.0)]
+	var paid := int(tether.path_length(p)) if body.visible else 0
+	t += "TETHER %d / %d M%s   SNAGS %d   STRAIN %s %d %%  %s\n" % [paid, int(tether.length), "  NEAR LIMIT" if paid > tether.length * 0.85 else "", tether.snags.size(), tether.strain_bar(), int(tether.strain() * 100.0), tether.risk_text()]
+	if state == State.OUT and tether.advice(p) != "":
+		t += "TETHER: %s\n" % tether.advice(p)
 	t += "LIGHTS %s   ZOOM %s   BASKET %d / %d   GAS %d / %d" % [["OFF", "LOW", "HIGH"][light_level], "N/A (LOANER)" if loaner else "%.1f×" % zoom, basket_count(), basket_size(), gas_count(), int(GameConfig.num("rov", "gas_bottles", 2.0))]
 	match state:
 		State.LAUNCHING:

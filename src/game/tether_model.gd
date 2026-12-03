@@ -112,6 +112,33 @@ func clear_last() -> void:
 		risk = maxf(0.0, risk - 0.2)
 
 
+## O002: 0..1 share of the way to parting (feedback only; the model is unchanged).
+func strain() -> float:
+	return clampf(risk / float(_cfg.risk_loss), 0.0, 1.0)
+
+
+## A text gauge for the pilot overlay, e.g. "[######----]".
+func strain_bar(cells := 10) -> String:
+	var n := int(round(strain() * cells))
+	return "[" + "#".repeat(n) + "-".repeat(cells - n) + "]"
+
+
+## O002: what the pilot should do now (empty when the tether runs clear).
+## Distance and bearing are to the most recent snag point.
+func advice(rov_pos: Vector3) -> String:
+	if stage == 3 or snags.is_empty():
+		return ""
+	var s := snags[-1]
+	var d := Vector3(s.x - rov_pos.x, 0.0, s.z - rov_pos.z)
+	var brg := fposmod(rad_to_deg(atan2(d.x, -d.z)), 360.0)
+	var what := "climb, or back up over snag %d" % snags.size()
+	if stage >= 2:
+		what = "FREE IT NOW: back up over snag %d" % snags.size()
+	elif stage == 0:
+		what = "avoid descending; back up over snag %d to free it" % snags.size()
+	return "%s  ·  %d M AWAY, BEARING %03d°" % [what, int(rov_pos.distance_to(s)), int(brg)]
+
+
 func risk_text() -> String:
 	if stage == 3:
 		return "PARTED"

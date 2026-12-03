@@ -59,17 +59,26 @@ func _awaiting(id: String) -> bool:
 	return false
 
 
-## Offers that can be accepted now (in catalogue order, at most VISIBLE).
+## Offers that can be accepted now, at most VISIBLE: new work first in
+## catalogue order, with one slot kept for a routine repeat once a repeatable
+## survey has been completed (so repeats never crowd out new offers).
 func available() -> Array:
-	var out := []
+	var fresh := []
+	var repeats := []
 	for o in AssignmentCatalog.offers(site):
 		if is_active(o.id) or _awaiting(o.id):
 			continue
-		if done.has(o.id) and not o.get("repeatable", false):
+		if done.has(o.id):
+			if o.get("repeatable", false):
+				repeats.append(o)
 			continue
-		out.append(o)
+		fresh.append(o)
+	var out := fresh.slice(0, VISIBLE - (1 if not repeats.is_empty() else 0))
+	for o in repeats + fresh.slice(out.size()):
 		if out.size() >= VISIBLE:
 			break
+		if not o in out:
+			out.append(o)
 	return out
 
 

@@ -1591,6 +1591,10 @@ func _on_rov_event(kind: String, data: Dictionary) -> void:
 			equipment.add_tear("rov_tether", 5.0)
 		"tether_warning", "tether_limit":
 			main.sound.play("foley/button", main.player.global_position, -4.0, "SFX", true, 0.7)
+		"tether_snag", "tether_strain":
+			# O002 feedback: the cable groans as it takes up strain (heard on the feed)
+			var strain := float(data.get("strain", 0.1))
+			main.sound.play("structure/creak", rov.body.global_position, lerpf(-12.0, -2.0, strain), "SFX", mode == "rov", lerpf(1.25, 0.8, strain))
 		"rov_recovered":
 			samples_aboard(data.get("samples", []))
 			main.sound.play("foley/winch", main.station.to_global(Station.BAY_C + Vector3(0, 1.8, 0)), -2.0)
