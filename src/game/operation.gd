@@ -442,6 +442,7 @@ func install(id: String) -> bool:
 	var nm: String = equipment.item(id).name
 	var ev_data := {"id": id}
 	var hrs := equipment.install(id)
+	var label := "Installing the new %s" % nm.to_lower()
 	if id == "rov" and (rov.state == RovPilot.State.LOST or rov_order != ""):
 		rov.replace_vehicle()
 		var loan := rov_order == "loaner"
@@ -449,9 +450,9 @@ func install(id: String) -> bool:
 		ev_data["lease_ended"] = economy.lease and not loan
 		economy.lease = loan
 		rov.set_loaner(loan)
-		nm = "loaner ROV" if loan else "ROV (new vehicle)"
+		label = "Commissioning the loaner ROV" if loan else "Commissioning the new ROV"
 		rov_order = ""
-	_time_skip(hrs, "Installing the new %s" % nm.to_lower(), id)
+	_time_skip(hrs, label, id)
 	event.emit("installed", ev_data)
 	save()
 	return true
@@ -784,7 +785,7 @@ func handle_key(code: int) -> bool:
 
 # --- O002 B: the comms console (assignments, store, cargo, ledger) -------------
 
-const COMMS_PAGES := ["ASSIGNMENTS 任務", "STORE 購買", "CARGO 貨物", "LEDGER 収支"]
+const COMMS_PAGES := ["TASKS 任務", "STORE 購買", "CARGO 貨物", "LEDGER 収支"]
 
 
 func open_comms(page := -1) -> void:
@@ -868,7 +869,7 @@ func _refresh_comms() -> void:
 		return
 	var tabs := ""
 	for i in COMMS_PAGES.size():
-		tabs += ("[color=#ffd27a][%d %s][/color]  " if i == _comms_page else "[color=#6f8a8a]%d %s[/color]  ") % [i + 1, COMMS_PAGES[i]]
+		tabs += ("[color=#ffd27a][lb]%d %s][/color] " if i == _comms_page else "[color=#6f8a8a]%d %s[/color] ") % [i + 1, COMMS_PAGES[i]]
 	var body := ""
 	var hints := "[1]-[4] page    [W] / [S] select    [R] call topside    [E] / [Esc] close"
 	match _comms_page:
@@ -983,7 +984,7 @@ func _comms_ledger() -> String:
 func _logistics_event(ev: String) -> void:
 	match ev:
 		"announce":
-			main.sound.topside_message("Haldane, Meridian. Transport TS-3 is on its way down to you, docking at module bay four in about %d minutes. Over." % int(round((logistics.next_arrival - clock.minutes))))
+			main.sound.topside_message("Haldane, Meridian operations, Sato speaking. Transport TS-3 Wadatsumi is on its way down to you, docking at module bay four in about %d minutes. Over." % int(round((logistics.next_arrival - clock.minutes))))
 			var free := mode == "" and not panel.is_open() and not menu.is_open()
 			event.emit("transport_inbound", {"minutes": logistics.next_arrival - clock.minutes, "offer": free})
 		"dock":
@@ -1064,7 +1065,8 @@ func watch_arrival() -> void:
 	var g := func(v: Vector3) -> Vector3: return st.to_global(d + v)
 	var secs := logistics.approach() * 60.0 / maxf(GameConfig.num("time", "ratio", 10.0), 0.1)
 	var shots := [
-		{"from": g.call(Vector3(12.0, 7.0, -18.0)), "to": g.call(Vector3(9.0, 4.0, -12.0)), "seconds": secs * 0.35},
+		# alongside the descending shuttle (its path is fixed), then the bay
+		{"from": st.to_global(TransportVessel.path_point(false, smoothstep(0.0, 1.0, 0.12)) + Vector3(5.0, 1.5, 4.0)), "to": st.to_global(TransportVessel.path_point(false, smoothstep(0.0, 1.0, 0.4)) + Vector3(4.5, 1.0, 4.0)), "seconds": secs * 0.35},
 		{"from": g.call(Vector3(6.0, 1.2, -5.0)), "to": g.call(Vector3(5.0, 0.6, 1.5)), "seconds": secs * 0.35},
 		{"from": g.call(Vector3(2.8, 1.5, 3.2)), "to": g.call(Vector3(2.4, 1.1, 2.4)), "seconds": secs * 0.3 + 3.0},
 	]

@@ -83,8 +83,8 @@ func setup(p_station: Station, res: AssetResolver) -> void:
 	_lamp = OmniLight3D.new()
 	_lamp.position = Vector3(0, RADIUS + 0.1, 0.4)
 	_lamp.light_color = Color(1.0, 0.65, 0.2)
-	_lamp.light_energy = 0.6
-	_lamp.omni_range = 3.0
+	_lamp.light_energy = 1.4
+	_lamp.omni_range = 5.0
 	_lamp.light_cull_mask = Station.LAYER_EXT
 	body.add_child(_lamp)
 	_hum = AudioStreamPlayer3D.new()
