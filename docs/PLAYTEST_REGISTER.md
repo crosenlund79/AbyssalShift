@@ -192,6 +192,27 @@ Cumulative, version-controlled record of owner playtests. Test IDs are permanent
 
 ---
 
+## Technical verification (O002, Claude — not owner acceptance)
+
+Run on software rendering (lavapipe, 1280×720) in the development container, 2026-12-03:
+
+| Section | Result | Covers |
+|---|---|---|
+| `--smoke=logic` (headless) | SMOKE OK, 0 failures | clock, config, power, equipment, save and v1 → v2 migration, tether incl. feedback, journal, EMMA templates and all 127 recordings packaged, economy, assignments, transport timetable |
+| `--smoke=a1` | All passed except two stale checks, both since fixed: the journal species check re-passed in `logic`; the subtitle-expiry check was not re-run | menu backdrop / loading, tabs, chair, inspection cards, schematic, breaker, launch panel, subtitle stack |
+| `--smoke=deck` | SMOKE OK, 0 failures | hatch interlock, shutters open / close / stationary in a blackout, overlay gating |
+| `--smoke=perf` | SMOKE OK, 0 failures | presets keep research life, Low faster than High, persistence, F3 overlay |
+| `--smoke=ops` | SMOKE OK, 0 failures | funds, comms console, EMMA speaking with recordings, station readings, feature recognition, sulfide and gas samples, transport announce / cinematic / skip / dock / crates, logistics load and dispatch with a single payout, save v2, diver samples at 100 m |
+
+Performance (relative only; software renderer, ms per frame, draw calls):
+
+| View | High (≈ O001 look) | Medium | Low |
+|---|---|---|---|
+| Control room | 5,561 ms · 3,743 | 3,972 ms · 3,188 | 2,576 ms · 2,447 |
+| Observation deck | 3,120 ms · 1,674 | 2,701 ms · 1,664 | 1,693 ms · 1,273 |
+
+Real frame rates need the owner's hardware (8.4).
+
 ## Delivery checklist (O002)
 
 Focused owner checklist; previously passed tests that O002 does not affect need not be repeated.

@@ -17,7 +17,7 @@ This file **records** decisions and approvals for Abyssal Shift; it never grants
 
 ## Current approved development objective
 
-**Status: In progress (2026-12-03).**
+**Status: Delivered for review (2026-12-03).** EMMA recordings: 127 fragments, 3,695 characters submitted, 1,630 credits billed to the EMMA voice (account usage statistics), within the 8,000 ceiling.
 
 - **User approval (reference / summary):** User message 2026-12-03, "Abyssal Shift — Operation 002: A Purpose Beneath — Reconciled implementation commission", after a read-only preflight. Baseline: merge Operation 001 into `main` (done, `ae5513e`).
 - **Objective:** Operation 002 "A Purpose Beneath".
