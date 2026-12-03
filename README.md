@@ -60,7 +60,7 @@ at commits `bb9db24` (VP001), `2b9bacb` (VP002), `0c22ab9` (VP003) and
 <img src="docs/screenshots/op001/43_rov_pilot_feed_B.jpg" width="49%" alt="The ROV camera feed at 1,500 m">
 <img src="docs/screenshots/op001/45c_dome_overlay_online_B.jpg" width="49%" alt="The biosignature overlay through the dome">
 <img src="docs/screenshots/op001/48b_diving_A.jpg" width="49%" alt="Diving at the 100 m site">
-<img src="docs/screenshots/op001/49a_trench_edge_C.jpg" width="49%" alt="The trench edge at the abyssal site">
+<img src="docs/screenshots/op001/46_silent_running_control.jpg" width="49%" alt="Silent running: red night lighting">
 </p>
 
 All screenshots: `docs/screenshots/op001/` (earlier: `vp004/`, `vp003/`)
@@ -213,7 +213,9 @@ replacement, diving at 100 m, the overlay (seated only, drain, no recharge
 without supplemental power), EMMA's offline reminder and interrupting
 alarms, silent running and wildlife reaction, plus the earlier interaction,
 lighting, display, sound, override, control and scenario checks.
-`-- --shots=<dir>` renders the screenshot tour (`--only=4` for the
-Operation 001 shots).
+`-- --smoke=logic` runs only the headless logic checks and `-- --smoke=signs`
+only the overlay / EMMA / silent-running section (the full run takes about
+40 minutes under software rendering). `-- --shots=<dir>` renders the
+screenshot tour (`--only=4` and `--only=5` for the Operation 001 shots).
 
 Development rules: `CLAUDE.md`, `docs/GODOT_CLAUDE_GUIDELINES.md`.

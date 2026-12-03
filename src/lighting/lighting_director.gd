@@ -45,7 +45,7 @@ func setup(p_station: Station) -> void:
 	for l in station.interior_lights:
 		_base_col[l] = l.light_color
 	for k in ["flood", "interior", "emerg", "screens", "power", "silent"]:
-		_tracks[k] = [[0.0, 0.0 if k == "emerg" else 1.0, false]]
+		_tracks[k] = [[0.0, 0.0 if k in ["emerg", "silent"] else 1.0, false]]
 	_apply()
 
 
@@ -197,6 +197,7 @@ func _apply() -> void:
 	for m in station.interior_lamps:
 		m.set_instance_shader_parameter("lamp_glow", iv)
 		m.set_instance_shader_parameter("glow", iv)
+		m.set_instance_shader_parameter("tint", Color.WHITE.lerp(Color(1.0, 0.2, 0.14), sl))   # red diffusers
 	if station.desk_lamp:
 		var dv := clampf(level("power") * 1.5 - 0.5, 0.0, 1.0) if desk_on else 0.0
 		station.desk_lamp.light_energy = float(_base[station.desk_lamp]) * dv

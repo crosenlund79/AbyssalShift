@@ -133,6 +133,7 @@ func set_feed(kind: String) -> void:
 	_grain.visible = kind in ["camera", "rov"]
 	_dot.visible = kind in ["", "dive"]
 	_cam_text.size = Vector2(1100, 160)
+	_status.position.y = 160.0 if kind != "" else 104.0     # below the feed readout
 
 
 func feed_text(text: String) -> void:

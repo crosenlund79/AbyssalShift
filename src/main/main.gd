@@ -539,6 +539,10 @@ func _smoke() -> void:
 	if _args.get("smoke", "") == "logic":
 		_smoke_end(fails)
 		return
+	if _args.get("smoke", "") == "signs":     # Operation 001 stage 3 checks only
+		await _smoke_signs(ok)
+		_smoke_end(fails)
+		return
 	await _smoke_operation(ok)
 	ok.call(station.interactables.size() >= 18, "rig interactables: %d" % station.interactables.size())
 	ok.call(station.interior_lights.size() >= 15, "interior lights: %d" % station.interior_lights.size())
@@ -912,9 +916,7 @@ func _shots_op(dir: String, only: String) -> void:
 		player.set_look(PI * 0.5 + 0.35, -0.3)
 		await _wait(1.0)
 		await snap.call("44b_pilot_console_with_rov_feed")
-		rov.recall()
-		while rov.state != RovPilot.State.STOWED:
-			await _wait(0.5)
+		rov.replace_vehicle()     # screenshots only: straight back on the cradle
 		# the biosignature overlay at the dome
 		player.sit(station.seats[0].eye, station.seats[0].yaw)
 		player.set_look(player.look_angles().x + 0.25, 0.02)
@@ -963,16 +965,13 @@ func _shots_op(dir: String, only: String) -> void:
 		diver._pitch = -0.05
 		diver._apply()
 		await _wait(1.5)
-		await snap.call("48c_diving_rig_A")
+		await snap.call("48c_diving_near_hatch_A")
 		diver.global_position = diver.hatch
 		op.end_dive()
 	if want.call(["49"]):
 		await op.start_new(Scenario.ABYSSAL)
 		await _wait(2.0)
 		_toggle_camera()
-		cam.place(Vector3(Seabed.TRENCH_X - 6.0, seabed.height(Seabed.TRENCH_X - 6.0, 20.0) + 4.0, 14.0), Vector3(Seabed.TRENCH_X + 30.0, seabed.height(Seabed.TRENCH_X + 30.0, 22.0), 22.0))
-		await _wait(2.0)
-		await snap.call("49a_trench_edge_C")
 		cam.place(Vector3(-6.0, -0.6, 10.0), Vector3(-9.0, -2.2, 18.0))
 		await _wait(1.5)
 		await snap.call("49b_nodule_plain_C")
@@ -988,7 +987,7 @@ func _shots_op(dir: String, only: String) -> void:
 		player.place(Transform3D(Basis(Vector3.UP, PI), Vector3(-0.4, 0.05, 3.6)))
 		player.set_look(PI * 0.5 + 0.1, -0.7)
 		await _wait(1.0)
-		await snap.call("51_manual_binder_and_switches")
+		await snap.call("51_rov_desk")
 
 
 ## Operation 001 stage 3: the biosignature overlay, silent running, the
@@ -1004,10 +1003,10 @@ func _smoke_signs(ok: Callable) -> void:
 	var r0 := op.power.overlay
 	op.handle_key(KEY_H)
 	await _wait(2.5)
-	ok.call(op.overlay_on and float(RenderingServer.global_shader_parameter_get("bio_overlay")) > 0.9 and op.power.overlay < r0 - 1.5, "seated: overlay comes online, draws its reserve (%.1f s left)" % op.power.overlay)
+	ok.call(op.overlay_on and op._overlay_lv > 0.9 and op.power.overlay < r0 - 1.5, "seated: overlay comes online, draws its reserve (%.1f s left)" % op.power.overlay)
 	player.stand()
 	await _wait(1.0)
-	ok.call(not op.overlay_on and float(RenderingServer.global_shader_parameter_get("bio_overlay")) < 0.5, "standing up switches the overlay off")
+	ok.call(not op.overlay_on and op._overlay_lv < 0.5, "standing up switches the overlay off")
 	op.power.overlay = 0.5
 	player.sit(station.seats[0].eye, station.seats[0].yaw)
 	op.handle_key(KEY_H)
@@ -1033,13 +1032,15 @@ func _smoke_signs(ok: Callable) -> void:
 	ok.call(not op.emma.say(["EMMA_Tether_Snag"], 1, "smoke_critical_cd") or not op.emma.say(["EMMA_Tether_Snag"], 1, "smoke_critical_cd"), "EMMA: cooldown suppresses repeats")
 	# silent running
 	var floods_were := director.floods_on
+	var lamp_col := station.interior_lights[0].light_color
+	ok.call(director.level("silent") == 0.0 and lamp_col.r < lamp_col.b * 3.0, "normal interior lighting before silent running (%s)" % lamp_col)
 	op.handle_key(KEY_Z)
 	await _wait(2.5)
 	ok.call(op.silent and director.silent and not director.floods_on and sound.machinery_db < -10.0 and station.interior_lights[0].light_color.r > station.interior_lights[0].light_color.b * 3.0, "silent running: floods off, red night lighting, machinery throttled")
 	ok.call(life.calm > 0.0, "silent running calms the wildlife (%.2f)" % life.calm)
 	op.handle_key(KEY_Z)
 	await _wait(4.5)
-	ok.call(not op.silent and director.floods_on == floods_were and sound.machinery_db == 0.0, "silent running ends, floods restored")
+	ok.call(not op.silent and director.floods_on == floods_were and sound.machinery_db == 0.0 and station.interior_lights[0].light_color.is_equal_approx(lamp_col), "silent running ends, floods and normal lighting restored")
 	# wildlife reactions: animals move off from the ROV
 	var fish: Dictionary = life._solos[0]
 	var fp: Vector3 = (fish.n as Node3D).global_position
