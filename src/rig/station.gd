@@ -732,6 +732,7 @@ func _ph(parent: Node3D, id: String, xf: Transform3D, part := "", layer := LAYER
 func _vent_duct(z0: float, z1: float) -> void:
 	const ID := "modular_airduct_rectangular_01"
 	const S := 0.42
+	const DUCT_TONE := Color(1.35, 1.35, 1.32)
 	var phi := deg_to_rad(73.0)
 	var c := _hull_pt(phi, 0.0, 0.15)
 	var b := Basis(Vector3.BACK, phi - PI * 0.5).scaled(Vector3.ONE * S)
@@ -742,7 +743,7 @@ func _vent_duct(z0: float, z1: float) -> void:
 		if z + l > z1:
 			piece = ID + "_single_01"
 			l = 0.6 * S
-		_ph(self, ID, Transform3D(b, Vector3(c.x, c.y, z)), piece)
+		PropLibrary.retone(_ph(self, ID, Transform3D(b, Vector3(c.x, c.y, z)), piece), DUCT_TONE, 0.45)
 		z += l
 	# return-air intake grille closing the aft end of the run
 	var gb := b * Basis(Vector3.UP, PI) * Basis.from_scale(Vector3(1.2, 1.22, 1.0))

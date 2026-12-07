@@ -11,6 +11,9 @@ extends RefCounted
 ##   texture(id, map)        one map ("diff", "nor_gl", "arm") of a material
 ##   lamp(mi, surface, ...)  turn a model's bulb surface into a lamp whose glow
 ##                           the LightingDirector drives (lamp_glow, tint)
+##   retone(n, ...)          lighter / less metallic copies of a model's own
+##                           materials, to sit with the painted interior
+##   clear()                 drop the caches (on quit)
 ## Scenes are loaded once and cached. Models are metres, Y up, front +Z
 ## as Poly Haven ships them (most face +Z or -Y in Blender; see catalogue).
 
@@ -21,6 +24,7 @@ static var _scenes := {}      ## id -> PackedScene
 static var _templates := {}   ## id -> instantiated scene (not in the tree), for parts
 static var _mats := {}
 static var _bulb: Shader
+static var _retoned := {}   ## [material, tint, metallic] -> copy
 
 
 static func model_path(id: String) -> String:
@@ -214,3 +218,32 @@ static func surface_named(mi: MeshInstance3D, fragment: String) -> int:
 		if m and fragment in m.resource_name:
 			return s
 	return -1
+
+
+## Override every surface under `n` with a copy of its own material, albedo
+## multiplied by `tint` and metalness scaled by `metallic` (copies shared).
+static func retone(n: Node, tint: Color, metallic: float) -> void:
+	for mi in meshes(n):
+		for s in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			if src == null:
+				continue
+			var key := [src, tint, metallic]
+			if not _retoned.has(key):
+				var m := src.duplicate() as BaseMaterial3D
+				m.albedo_color *= tint
+				m.metallic *= metallic
+				_retoned[key] = m
+			mi.set_surface_override_material(s, _retoned[key])
+
+
+## Release the cached scenes, templates and materials.
+static func clear() -> void:
+	for t in _templates.values():
+		if t:
+			(t as Node).free()
+	_templates.clear()
+	_scenes.clear()
+	_mats.clear()
+	_retoned.clear()
+	_bulb = null

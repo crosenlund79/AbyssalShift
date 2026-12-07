@@ -38,6 +38,10 @@ var _door_angle := 90.0
 var _args := {}
 
 
+func _exit_tree() -> void:
+	PropLibrary.clear()
+
+
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
