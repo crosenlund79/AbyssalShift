@@ -771,8 +771,8 @@ func _fittings() -> void:
 	_ph(self, "industrial_microscope", RigProps.xf(Vector3(-0.93, 0.836, 2.05), 90.0))
 	# --- living: a succulent on the galley counter, the operator's own
 	# leather notebook on the fold table, the brass reading sconce in the bunk
-	_ph(self, "potted_plant_04", RigProps.xf(Vector3(1.1, 0.859, -0.17), -30.0))
-	_ph(self, "binder_notebook", RigProps.xf(Vector3(0.82, 0.775, -1.62), 25.0), "binder_notebook_closed")
+	_ph(self, "potted_plant_04", RigProps.xf(Vector3(1.16, 0.859, -0.96), -30.0))
+	_ph(self, "binder_notebook", RigProps.xf(Vector3(0.9, 0.775, -1.59), 6.0), "binder_notebook_closed")
 	var sconce := _ph(self, "industrial_wall_sconce", RigProps.xf(Vector3(-1.275, 1.03, -0.8), 90.0))
 	_lamp_light(sconce, "bulb", WARM, 0.3, 2.0, true)
 	# --- engineering: isolator on the bulkhead, coolant lines with valves on
@@ -805,7 +805,10 @@ func _fittings() -> void:
 	var pa := -1.75
 	var pd := Vector3(cos(pa), 0, sin(pa))
 	var bay := get_node("WetPorch") as Node3D
-	_ph(bay, "power_box_01", RigProps.xf(pd * (BAY_R - 0.05) + Vector3(0, 1.25, 0), _yaw_to(-pd)))
+	var pbox := _ph(bay, "power_box_01", RigProps.xf(pd * (BAY_R - 0.05) + Vector3(0, 1.25, 0), _yaw_to(-pd)))
+	var door := pbox.find_child("power_box_01_door", true, false) as Node3D
+	if door:
+		door.basis = Basis.IDENTITY      # ships open; the door pivots on its hinge
 	_ph(bay, CABLES, RigProps.xf(pd * (BAY_R - 0.012) + Vector3(0, 1.5, 0), _yaw_to(-pd)), "cable_double_alt_long")
 	_sign(bay, "WINCH / ROV  DB-3  ·  440 V", pd * (BAY_R - 0.11) + Vector3(0, 1.56, 0), _yaw_to(-pd), 24, RigProps.BLACK)
 	var aa := PI - 0.5
