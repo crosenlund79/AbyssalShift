@@ -13,6 +13,12 @@ const STEP := 1.0
 const CENTER := Vector3(0.0, 0.0, 20.0)
 const TRENCH_X := 36.0      ## 6,000 m site: where the trench edge starts (starboard)
 const TRENCH_DROP := 150.0  ## and how far it falls
+## Scanned ground per site: [texture, repeats per metre, strength]
+const GROUND_TEX := {
+	Scenario.SHELF: ["coral_gravel", 0.5, 0.9],
+	Scenario.DEEP: ["rock_ground", 0.45, 0.85],
+	Scenario.ABYSSAL: ["rock_ground", 0.28, 0.5],   # fine ooze: only a faint grain
+}
 
 var scenario := Scenario.DEEP
 var organisms: Array = []    ## Operation 001: catalogued sessile life {id, pos, size}
@@ -73,6 +79,7 @@ func height(x: float, z: float) -> float:
 func build() -> void:
 	_terrain()
 	_rocks()
+	_outcrops()
 	if scenario == Scenario.ABYSSAL:
 		_nodules()
 	_life()
@@ -155,6 +162,16 @@ func _terrain() -> void:
 	mat.set_shader_parameter("rock", sd.rock)
 	mat.set_shader_parameter("caustics", sd.caustics)
 	mat.set_shader_parameter("ripples", 1.0 if scenario == Scenario.SHELF else 0.35)
+	# scanned ground (Poly Haven CC0): biogenic gravel on the shelf, fine
+	# gravelly sediment in the deep; talus and rock face everywhere
+	var tex := GROUND_TEX[scenario] as Array
+	for m in [["ground", tex[0]], ["talus", "gray_rocks"], ["rock", "rock_face_03"]]:
+		mat.set_shader_parameter(m[0] + "_albedo", PropLibrary.texture(m[1], "diff"))
+		mat.set_shader_parameter(m[0] + "_normal", PropLibrary.texture(m[1], "nor_gl"))
+	mat.set_shader_parameter("ground_arm", PropLibrary.texture(tex[0], "arm"))
+	mat.set_shader_parameter("ground_scale", tex[1])
+	mat.set_shader_parameter("ground_amount", tex[2])
+	mat.set_shader_parameter("use_textures", 1.0)
 	mesh.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
 	mi.name = "Terrain"
@@ -178,8 +195,8 @@ func _rock_mesh(seed_i: int, flat: float, c: Color) -> ArrayMesh:
 
 func _rocks() -> void:
 	VoxModel.materials()
-	_rock_mat = VoxModel.smooth_material.duplicate()
 	var sd := Scenario.get_data(scenario)
+	_rock_mat = _scanned_rock_mat("rock_face_03", false)
 	_rock_mat.set_shader_parameter("fouling", [0.5, 0.85, 0.95][scenario])
 	_rock_mat.set_shader_parameter("sediment_color", sd.mud)
 	var base_c: Color = sd.rock
@@ -217,6 +234,57 @@ func _rocks() -> void:
 		placed += 1
 	for k in meshes.size():
 		_multi(meshes[k], xforms[k], "Rocks%d" % k)
+
+
+## Rock material with scanned detail (Poly Haven CC0): triplanar on the
+## smooth-voxel boulders (vertex colour = site colour), or the mesh's own UVs.
+func _scanned_rock_mat(id: String, uv: bool) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://src/world/shaders/rock.gdshader")
+	if not uv:
+		m.set_shader_parameter("rock_albedo", PropLibrary.texture(id, "diff"))
+		m.set_shader_parameter("rock_normal", PropLibrary.texture(id, "nor_gl"))
+		m.set_shader_parameter("rock_arm", PropLibrary.texture(id, "arm"))
+	m.set_shader_parameter("use_uv", 1.0 if uv else 0.0)
+	m.set_shader_parameter("use_vertex_color", 0.0 if uv else 1.0)
+	return m
+
+
+## A scanned rock outcrop (Poly Haven coast_rocks_03, 21 x 28 m, decimated
+## to 81 k triangles) sunk into the floor at each site, clear of the rig, the
+## power site and the ROV's usual ground; its footprint counts as rocky
+## ground for the tether.
+const OUTCROPS := {
+	Scenario.SHELF: [Vector3(-26.0, 0.0, 30.0), 0.6, 1.1],
+	Scenario.DEEP: [Vector3(24.0, 0.0, -18.0), 2.2, 1.0],
+	Scenario.ABYSSAL: [Vector3(-30.0, 0.0, 26.0), -0.9, 0.9],
+}
+
+func _outcrops() -> void:
+	const ID := "coast_rocks_03"
+	if not PropLibrary.has_model(ID) or not OUTCROPS.has(scenario):
+		return
+	var o: Array = OUTCROPS[scenario]
+	var at: Vector3 = o[0]
+	var n := PropLibrary.instance(ID, Station.LAYER_EXT)
+	n.name = "Outcrop"
+	var sd := Scenario.get_data(scenario)
+	var m := _scanned_rock_mat(ID, true)
+	for map in ["diff", "nor_gl", "arm"]:
+		m.set_shader_parameter({"diff": "rock_albedo", "nor_gl": "rock_normal", "arm": "rock_arm"}[map], PropLibrary.model_texture(ID, map))
+	m.set_shader_parameter("base_color", (sd.rock as Color).lerp(sd.mud as Color, 0.25))
+	m.set_shader_parameter("hue_keep", 0.1)
+	m.set_shader_parameter("fouling", [0.35, 0.7, 0.85][scenario])
+	m.set_shader_parameter("sediment_color", sd.mud)
+	for mi in PropLibrary.meshes(n):
+		mi.material_override = m
+	var s: float = o[2]
+	n.transform = Transform3D(Basis(Vector3.UP, o[1]).scaled(Vector3.ONE * s), Vector3(at.x, height(at.x, at.z) - 1.1 * s, at.z))
+	add_child(n)
+	var half := Vector2(9.0, 12.0) * s
+	for gx in range(floori((at.x - half.x) / 3.0), floori((at.x + half.x) / 3.0) + 1):
+		for gz in range(floori((at.z - half.y) / 3.0), floori((at.z + half.y) / 3.0) + 1):
+			_rock_cells[Vector2i(gx, gz)] = true
 
 
 func _multi(mesh: Mesh, xforms: Array, nm: String) -> MultiMeshInstance3D:

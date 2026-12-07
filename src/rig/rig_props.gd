@@ -1467,10 +1467,7 @@ static func _bunk_recess(k: MeshKit, d: Array) -> void:
 		k.box(Vector3(x + bw * 0.5, 1.43 + bh * 0.5, 0.18), Vector3(bw, bh, 0.14), "paper", [Color(0.5, 0.12, 0.1), Color(0.15, 0.25, 0.4), Color(0.2, 0.35, 0.2), Color(0.8, 0.75, 0.6), Color(0.1, 0.1, 0.12)][i % 5], 0.002)
 		x += bw + 0.003
 	k.torus(Vector3(0.05, 1.5, 0.2), Vector3(0, 0, 1), 0.065, 0.008, "plastic", BLACK, 16, 6)
-	k.box(Vector3(-0.85, 1.3, 0.12), Vector3(0.06, 0.08, 0.03), "metal", DARK, 0.006)
-	k.tube(MeshKit.bend([Vector3(-0.85, 1.3, 0.14), Vector3(-0.85, 1.32, 0.35), Vector3(-0.8, 1.22, 0.45)], 0.06), 0.006, "metal", DARK, 6)
-	k.lathe(MeshKit._frame(Vector3(-0.8, 1.22, 0.45), Vector3(-0.79, 1.16, 0.48)), PackedVector2Array([Vector2(0.01, 0), Vector2(0.03, 0.05), Vector2(0.035, 0.06)]), "metal", DARK, 14)
-	k.cyl(Vector3(-0.794, 1.175, 0.473), Vector3(-0.793, 1.168, 0.477), 0.022, "glow", LED_W, 12)
+	# (the reading light is the brass wall sconce, placed by Station._fittings)
 	k.cyl(Vector3(-L * 0.5, 1.95, W + 0.02), Vector3(L * 0.5, 1.95, W + 0.02), 0.008, "chrome", STEEL, 10)
 	for i in 9:
 		var cx := L * 0.5 - 0.05 - i * 0.04
@@ -1560,7 +1557,7 @@ static func _lab_c(k: MeshKit, d: Array) -> void:
 		k.box(Vector3(x, 0.93, 0.158), Vector3(0.07, 0.045, 0.008), "plastic", WHITE, 0.003)
 		k.cyl(Vector3(x - 0.01, 0.93, 0.16), Vector3(x - 0.01, 0.93, 0.164), 0.008, "plastic", BLACK, 10)
 	# instruments on the worktop
-	_sub(k, d, Transform3D(Basis.IDENTITY, Vector3(-0.45, 0.835, 0.3)), "_microscope")
+	# (the microscope is the Poly Haven model, placed by Station._fittings)
 	_sub(k, d, Transform3D(Basis.IDENTITY, Vector3(0.3, 0.835, 0.27)), "_bench_instruments")
 	# specimen bins on the shelf above, leaning with the hull, sea rail
 	k.box(Vector3(0, 1.45, 0.17), Vector3(w, 0.02, 0.22), "metal", ALU, 0.003)

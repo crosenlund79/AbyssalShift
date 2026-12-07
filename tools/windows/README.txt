@@ -1,5 +1,5 @@
-Abyssal Shift - Operation 001 "First Research Shift"
-====================================================
+Abyssal Shift - Operation 001 "First Research Shift" + Poly Haven assets
+======================================================================
 
 Portable Windows x64 build: extract the folder anywhere and run
 AbyssalShift.exe. No installation needed. Click into the window to
@@ -48,3 +48,6 @@ rebuilding, e.g. custom/audio/foley/step.ogg or step_1.ogg ... step_12.ogg
 (OGG Vorbis, WAV or MP3). Restart the game to apply.
 
 Source commit {COMMIT}
+
+Art credits: models and textures from Poly Haven (polyhaven.com), CC0
+public domain. List: assets/polyhaven/CATALOGUE.md in the source.

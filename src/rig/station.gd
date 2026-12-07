@@ -51,6 +51,7 @@ var display_faces: Array[MeshInstance3D] = []     ## faces with a DisplayPanel m
 var feed_screens: Array[MeshInstance3D] = []
 var desk_lamp: Light3D
 var desk_lamp_mesh: GeometryInstance3D
+var work_lamp_mesh: GeometryInstance3D        ## the clamp-on bench lamp (glows with WorkLamp)
 var rov_lamps: Array = []
 var interactables: Array[Dictionary] = []   ## {pos, radius, prompt, action}
 var seats: Array[Dictionary] = []           ## {eye, yaw, prompt}
@@ -73,7 +74,7 @@ var _hull_in: ShaderMaterial
 var _hull_out: ShaderMaterial
 var _deck: ShaderMaterial
 var _frame: StandardMaterial3D
-var _frame_out: StandardMaterial3D
+var _frame_out: BaseMaterial3D
 var _body: StaticBody3D
 
 
@@ -92,6 +93,7 @@ func build() -> void:
 	_trunk()
 	_wet_porch()
 	_exterior()
+	_fittings()
 
 
 # --- materials and helpers --------------------------------------------------------
@@ -123,14 +125,25 @@ func _materials() -> void:
 	_hull_out.set_shader_parameter("box_min", box_min)
 	_hull_out.set_shader_parameter("box_max", box_max)
 	_deck = _shader_mat("res://src/world/shaders/deck.gdshader")
+	# Poly Haven (CC0) surfaces: rubber floor tiles forward of the
+	# watertight bulkhead, steel diamond plate in engineering and the porch
+	for m in [["rubber", "rubber_tiles"], ["plate", "metal_plate"]]:
+		_deck.set_shader_parameter(m[0] + "_albedo", PropLibrary.texture(m[1], "diff"))
+		_deck.set_shader_parameter(m[0] + "_normal", PropLibrary.texture(m[1], "nor_gl"))
+		_deck.set_shader_parameter(m[0] + "_arm", PropLibrary.texture(m[1], "arm"))
+	_deck.set_shader_parameter("use_textures", 1.0)
+	_deck.set_shader_parameter("rubber_z", BULKHEAD_Z)
+	_deck.set_shader_parameter("rubber_tint", Color(1.55, 1.6, 1.68))
+	_deck.set_shader_parameter("plate_tint", Color(0.95, 0.96, 0.95))
+	# rust bleeding from the outer skin's seams samples a real rust scan
+	_hull_out.set_shader_parameter("rust_albedo", PropLibrary.texture("rusty_metal_06", "diff"))
+	_hull_out.set_shader_parameter("use_rust_texture", 1.0)
 	_frame = StandardMaterial3D.new()
 	_frame.albedo_color = Color(0.5, 0.52, 0.51)
 	_frame.roughness = 0.5
 	_frame.metallic = 0.3
-	_frame_out = StandardMaterial3D.new()
-	_frame_out.albedo_color = Color(0.45, 0.44, 0.41)
-	_frame_out.roughness = 0.7
-	_frame_out.metallic = 0.4
+	# outer ring stiffeners: painted steel with weathering (world triplanar)
+	_frame_out = PropLibrary.material("rusty_metal_02", Vector3.ONE * 0.9, true, Color(0.5, 0.49, 0.46), 0.8, true)
 
 
 func _mesh(parent: Node3D, mesh: Mesh, pos: Vector3, layer: int, rot := Basis.IDENTITY) -> MeshInstance3D:
@@ -301,16 +314,7 @@ func _pressure_hull() -> void:
 	var k := MeshKit.new()
 	var dz0 := AFT_Z + 0.2
 	var dz1 := BOW_Z - 0.32
-	var dphi := deg_to_rad(73.0)
-	var duct := _hull_pt(dphi, 0.0, 0.1)
-	var db := Basis(Vector3.BACK, dphi - PI * 0.5)
-	k.box(Vector3(duct.x, duct.y, (dz0 + dz1) * 0.5), Vector3(0.26, 0.14, dz1 - dz0), "paint", Color(0.8, 0.8, 0.78), 0.012, db)
-	var dz := dz0 + 0.7
-	while dz < dz1 - 0.3:
-		var gp := Vector3(duct.x, duct.y, dz) + db * Vector3(0, -0.072, 0)
-		k.grille(Transform3D(db * Basis(Vector3.RIGHT, PI * 0.5), gp), 0.2, 0.22, 5, Color(0.72, 0.72, 0.7))
-		k.box(Vector3(duct.x, duct.y, dz + 0.45), Vector3(0.28, 0.16, 0.03), "metal", RigProps.STEEL, 0.004, db)
-		dz += 1.8
+	_vent_duct(dz0, dz1)
 	var tphi := deg_to_rad(107.0)
 	var tray := _hull_pt(tphi, 0.0, 0.1)
 	var tb := Basis(Vector3.BACK, tphi - PI * 0.5)
@@ -533,7 +537,7 @@ func _lab() -> void:
 	_prop(self, "lab_c", Vector3(-1.27, 0, 1.6), 90.0, Vector3(1.7, 1.0, 0.55))
 	_ceiling_lamp(1.6, COOL, 0.65, true)
 	_light(self, Vector3(-0.75, 1.4, 1.6), COOL, 0.28, 2.0)
-	_prop(self, "extinguisher", Vector3(1.18, 0.2, 0.55), -90.0)
+	_ph(self, "korean_fire_extinguisher_01", RigProps.xf(Vector3(1.0, 0.0, 0.55), -90.0))
 	_prop(self, "emergency_case", Vector3(1.2, 0.95, 2.65), -90.0, Vector3.ZERO, LAYER_INT, 0.0, 0.8)
 	_emergency(self, _hull_pt(deg_to_rad(100.0), 0.45, 0.05), 180.0)
 	_sign(self, "WET LAB", Vector3(0, 2.12, FRAMES[0] - 0.12), 180.0, 44)
@@ -551,7 +555,6 @@ func _living() -> void:
 	_prop(self, "personal", Vector3(1.3, 0.05, -1.85), -90.0, Vector3.ZERO, LAYER_INT, 0.0, 0.75)
 	_ceiling_lamp(-1.3, WARM, 0.5, true)
 	_light(self, Vector3(0.85, 1.35, -0.55), WARM, 0.25, 1.8)        # under-cupboard glow
-	_light(self, Vector3(-0.8, 1.15, -1.95), WARM, 0.3, 2.0, true)    # bunk reading lamp
 	_light(self, Vector3(0.75, 1.5, -1.85), WARM, 0.3, 2.2)           # over the table
 	_emergency(self, _hull_pt(deg_to_rad(80.0), 0.05, 0.05), 180.0)
 	_sign(self, "LIVING", Vector3(0, 2.12, FRAMES[1] - 0.12), 180.0, 44)
@@ -705,7 +708,118 @@ func _lived_in() -> void:
 	_prop(self, "desk_rov", Vector3(-1.27, 0, 4.2), 90.0)
 	_prop(self, "desk_sys", Vector3(1.27, 0, 4.15), -90.0)
 	_prop(self, "bench_clutter", Vector3(-1.29, 0, -3.7), 90.0)
-	_prop(self, "toolbox", Vector3(-0.72, 0.0, -3.15), 90.0)
+	_ph(self, "metal_toolbox", RigProps.xf(Vector3(-0.5, 0.0, -3.17), 75.0))
+
+
+# --- Poly Haven fittings ------------------------------------------------------------------
+# CC0 models from the asset library (PropLibrary, assets/polyhaven/): the
+# overhead ventilation duct, electrical fittings, coolant piping, safety
+# equipment, light fittings and a few belongings. Each replaces a cruder
+# procedural item or fills a believable gap; nothing here is decoration
+# without a purpose.
+
+## Place a library model (or one kit component) in `parent`'s frame.
+func _ph(parent: Node3D, id: String, xf: Transform3D, part := "", layer := LAYER_INT) -> Node3D:
+	var n: Node3D = PropLibrary.part(id, part, layer) if part != "" else PropLibrary.instance(id, layer)
+	n.transform = xf * n.transform
+	parent.add_child(n)
+	return n
+
+
+## Galvanised rectangular duct along the hull crown (starboard), built from
+## the duct kit at 42 % scale (28 x 22 cm), with a supply register every
+## 1.8 m on the inboard face.
+func _vent_duct(z0: float, z1: float) -> void:
+	const ID := "modular_airduct_rectangular_01"
+	const S := 0.42
+	var phi := deg_to_rad(73.0)
+	var c := _hull_pt(phi, 0.0, 0.15)
+	var b := Basis(Vector3.BACK, phi - PI * 0.5).scaled(Vector3.ONE * S)
+	var z := z0
+	while z < z1 - 0.1:
+		var piece := ID + "_tripple_01"
+		var l := 1.8 * S
+		if z + l > z1:
+			piece = ID + "_single_01"
+			l = 0.6 * S
+		_ph(self, ID, Transform3D(b, Vector3(c.x, c.y, z)), piece)
+		z += l
+	var vz := z0 + 0.7
+	while vz < z1 - 0.3:
+		_ph(self, ID, Transform3D(b * Basis(Vector3.RIGHT, PI * 0.5), Vector3(c.x, c.y, vz) + b * Vector3(0, -0.262, 0)), ID + "_vent_01")
+		vz += 1.8
+
+
+func _fittings() -> void:
+	const PIPES := "modular_pipes"
+	const CABLES := "modular_electric_cables"
+	# --- control and living: light switches on the web frames, conduit up
+	# into the cable runs
+	for at in [[Vector3(1.27, 1.2, FRAMES[0] + 0.075), 0.0], [Vector3(1.27, 1.2, FRAMES[1] - 0.075), 180.0]]:
+		_ph(self, CABLES, RigProps.xf(at[0], at[1]), "cable_lightswitch")
+		_ph(self, CABLES, RigProps.xf(at[0] + Vector3(0, 0.136, 0), at[1]), "cable_straight_medium")
+		_ph(self, CABLES, RigProps.xf(at[0] + Vector3(0, 0.343, 0), at[1]), "cable_straight_short")
+	# --- manual fire alarm call points at the exits
+	_ph(self, "fire_alarm", RigProps.xf(Vector3(-1.27, 1.32, FRAMES[0] + 0.075), 0.0))
+	_ph(self, "fire_alarm", RigProps.xf(Vector3(-0.8, 1.35, BULKHEAD_Z - 0.075), 180.0))
+	# --- wet lab: the compound microscope on the bench
+	_ph(self, "industrial_microscope", RigProps.xf(Vector3(-0.93, 0.836, 2.05), 90.0))
+	# --- living: a succulent on the galley counter, the operator's own
+	# leather notebook on the fold table, the brass reading sconce in the bunk
+	_ph(self, "potted_plant_04", RigProps.xf(Vector3(1.1, 0.859, -0.17), -30.0))
+	_ph(self, "binder_notebook", RigProps.xf(Vector3(0.82, 0.775, -1.62), 25.0), "binder_notebook_closed")
+	var sconce := _ph(self, "industrial_wall_sconce", RigProps.xf(Vector3(-1.275, 1.03, -0.8), 90.0))
+	_lamp_light(sconce, "bulb", WARM, 0.3, 2.0, true)
+	# --- engineering: isolator on the bulkhead, coolant lines with valves on
+	# the aft bulkhead, an extinguisher by the door and the clamp-on work
+	# lamp over the bench
+	_ph(self, CABLES, RigProps.xf(Vector3(0.95, 1.45, BULKHEAD_Z - 0.075), 180.0), "cable_switch")
+	_ph(self, CABLES, RigProps.xf(Vector3(0.95, 1.45, BULKHEAD_Z - 0.075), 180.0), "cable_straight_long")
+	var wall := AFT_Z + 0.07
+	var runs := [[1.1, ["pipe_40cm_metal", "pipe_valve_small_1_metal", "pipe_100cm_metal", "pipe_10cm_metal"]],
+		[0.96, ["pipe_100cm_metal", "pipe_valve_small_2_metal", "pipe_60cm_metal"]]]
+	for r in runs:
+		var y := -0.02
+		for piece in r[1]:
+			_ph(self, PIPES, Transform3D(Basis.IDENTITY, Vector3(r[0], y, wall + 0.1)), piece)
+			y += PropLibrary.part_aabb(PIPES, piece).size.y
+		for sy in [0.25, 1.55]:
+			_ph(self, PIPES, Transform3D(Basis.IDENTITY, Vector3(r[0], sy, wall)), "pipe_support_metal")
+	_sign(self, "SW COOLING  ·  SUPPLY  |  RETURN", Vector3(1.03, 1.7, wall + 0.005), 0.0, 22, Color(0.15, 0.3, 0.55))
+	_ph(self, "korean_fire_extinguisher_01", RigProps.xf(Vector3(1.0, 0.0, BULKHEAD_Z - 0.23), -90.0))
+	var arm := _ph(self, "desk_lamp_arm_01", RigProps.xf(Vector3(-1.18, 0.885, -4.22), 90.0))
+	work_lamp_mesh = PropLibrary.meshes(arm)[0]
+	var bulb := PropLibrary.surface_named(work_lamp_mesh, "light")
+	if bulb >= 0:
+		PropLibrary.lamp(work_lamp_mesh, bulb, Color(1.0, 0.93, 0.82), 4.0)
+		var head := work_lamp_mesh.global_transform * PropLibrary.surface_bounds(work_lamp_mesh, bulb).get_center()
+		var spot := get_node("WorkLamp") as SpotLight3D
+		spot.position = head + Vector3(0, -0.05, 0)
+		spot.look_at(head + Vector3(0.25, -1.0, 0.0), Vector3.FORWARD)
+	# --- wet porch: the winch power board, a call point by the door
+	var pa := -1.75
+	var pd := Vector3(cos(pa), 0, sin(pa))
+	var bay := get_node("WetPorch") as Node3D
+	_ph(bay, "power_box_01", RigProps.xf(pd * (BAY_R - 0.05) + Vector3(0, 1.25, 0), _yaw_to(-pd)))
+	_ph(bay, CABLES, RigProps.xf(pd * (BAY_R - 0.012) + Vector3(0, 1.5, 0), _yaw_to(-pd)), "cable_double_alt_long")
+	_sign(bay, "WINCH / ROV  DB-3  ·  440 V", pd * (BAY_R - 0.11) + Vector3(0, 1.56, 0), _yaw_to(-pd), 24, RigProps.BLACK)
+	var aa := PI - 0.5
+	var ad := Vector3(cos(aa), 0, sin(aa))
+	_ph(bay, "fire_alarm", RigProps.xf(ad * (BAY_R - 0.005) + Vector3(0, 1.35, 0), _yaw_to(-ad)))
+
+
+## A library light fitting: its bulb glows with the interior lights and an
+## OmniLight3D sits at the bulb.
+func _lamp_light(n: Node3D, bulb_name: String, color: Color, energy: float, rng: float, shadow := false) -> void:
+	for mi in PropLibrary.meshes(n):
+		var s := PropLibrary.surface_named(mi, bulb_name)
+		if s < 0:
+			continue
+		PropLibrary.lamp(mi, s, color)
+		interior_lamps.append(mi)
+		var p := mi.global_transform * PropLibrary.surface_bounds(mi, s).get_center()
+		_light(self, p + Vector3(0, -0.06, 0), color, energy, rng, shadow)
+		return
 
 
 # --- starboard trunk and the wet porch ------------------------------------------------------
@@ -876,7 +990,7 @@ func _wet_porch() -> void:
 	var oh := _prop(bay, "pressure_hatch", Vector3(BAY_R - 0.07, 1.0, 0.0), -90.0, Vector3.ZERO, LAYER_INT, 0.0, 0.85)
 	oh.name = "DiverHatch"
 	_sign(bay, "DIVER HATCH  ·  SEALED BELOW 300 M", Vector3(BAY_R - 0.04, 1.75, 0.0), -90.0, 32, Color(0.55, 0.1, 0.05))
-	_prop(bay, "extinguisher", Vector3(cos(2.35), 0, sin(2.35)) * 1.6 + Vector3(0, 0.2, 0), rad_to_deg(-2.35 - PI * 0.5))
+	_ph(bay, "korean_fire_extinguisher_01", RigProps.xf(Vector3(cos(2.35), 0, sin(2.35)) * 1.45, rad_to_deg(-2.35 - PI * 0.5)))
 	for a in [0.75, -0.6, 2.5]:
 		var p := Vector3(cos(a), 0, sin(a)) * (BAY_R - 0.06) + Vector3(0, 2.05, 0)
 		var lm := _prop(bay, "bulkhead_light", p, rad_to_deg(-a - PI * 0.5), Vector3.ZERO, LAYER_INT, 0.0, 0.8)

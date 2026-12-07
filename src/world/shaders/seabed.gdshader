@@ -1,5 +1,8 @@
 // Abyssal Shift: sea floor. Fine grey-beige sediment with ripples, burrow
 // pocks and darker patches; steep slopes turn to rock.
+// Scanned ground (Poly Haven CC0, chosen per site by Seabed): the sediment /
+// gravel map, a talus band at the foot of slopes and a rock face on them add
+// structure, normal and roughness; the site palette keeps the colour.
 shader_type spatial;
 render_mode cull_back, specular_schlick_ggx;
 
@@ -8,6 +11,19 @@ uniform vec3 mud_dark : source_color = vec3(0.25, 0.24, 0.21);
 uniform vec3 rock : source_color = vec3(0.30, 0.29, 0.28);
 uniform float caustics = 0.0;
 uniform float ripples = 0.35;
+uniform float use_textures = 0.0;
+uniform sampler2D ground_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D ground_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D ground_arm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D talus_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D talus_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float ground_scale = 0.5;     // repeats per metre
+uniform float talus_scale = 0.55;
+uniform float rock_scale = 0.35;
+uniform float ground_amount = 1.0;    // strength of the scanned structure
+uniform float hue_keep = 0.2;
 
 varying vec3 v_world;
 varying vec3 v_wn;
@@ -36,6 +52,26 @@ float fbm(vec2 p) {
 		a *= 0.5;
 	}
 	return s;
+}
+
+float lum(vec3 c) {
+	return dot(c, vec3(0.2126, 0.7152, 0.0722));
+}
+
+// relative structure of a scan: brightness against its own mean, a little hue
+vec3 detail_of(vec3 t, vec3 avg) {
+	return clamp(mix(vec3(lum(t) / max(lum(avg), 0.02)), t / max(avg, vec3(0.02)), hue_keep), vec3(0.0), vec3(2.5));
+}
+
+vec3 tri(sampler2D t, vec3 p, vec3 w) {
+	return texture(t, p.zy).rgb * w.x + texture(t, p.xz).rgb * w.y + texture(t, p.xy).rgb * w.z;
+}
+
+vec3 tri_n(sampler2D t, vec3 p, vec3 w, vec3 n) {
+	vec2 tx = texture(t, p.zy).rg * 2.0 - 1.0;
+	vec2 ty = texture(t, p.xz).rg * 2.0 - 1.0;
+	vec2 tz = texture(t, p.xy).rg * 2.0 - 1.0;
+	return normalize(vec3(0.0, tx.y, tx.x) * w.x + vec3(ty.x, 0.0, ty.y) * w.y + vec3(tz.x, tz.y, 0.0) * w.z + n);
 }
 
 void vertex() {
@@ -72,9 +108,40 @@ void fragment() {
 	c = mix(c, to_linear(vec3(0.7, 0.68, 0.6)), speck * 0.4);
 	float slope = 1.0 - smoothstep(0.55, 0.8, v_wn.y);
 	vec3 r = to_linear(rock) * (0.6 + 0.7 * fbm(v_world.xy * 0.5 + v_world.zy * 0.5));
+	float rough = 0.95;
+	float ao = 1.0 - 0.35 * pock;
+	if (use_textures > 0.5) {
+		// sediment / gravel: two scales against visible tiling
+		vec2 gp = p * ground_scale;
+		vec2 gp2 = vec2(gp.y, -gp.x) * 0.29 + 0.37;
+		vec3 g = mix(texture(ground_albedo, gp).rgb, texture(ground_albedo, gp2).rgb, 0.35);
+		vec3 garm = texture(ground_arm, gp).rgb;
+		vec3 gd = detail_of(g, textureLod(ground_albedo, vec2(0.5), 12.0).rgb);
+		c *= mix(vec3(1.0), gd, ground_amount);
+		rough = clamp(0.75 + 0.3 * garm.g, 0.6, 1.0);
+		ao *= mix(1.0, garm.r, ground_amount);
+		// talus: broken rock collecting at the foot of slopes
+		vec3 w = pow(abs(v_wn), vec3(4.0));
+		w /= dot(w, vec3(1.0));
+		float talus = smoothstep(0.88, 0.75, v_wn.y) * (1.0 - slope) * smoothstep(0.35, 0.6, big + mid * 0.3);
+		vec3 tal = tri(talus_albedo, v_world * talus_scale, w);
+		vec3 td = detail_of(tal, textureLod(talus_albedo, vec2(0.5), 12.0).rgb);
+		c = mix(c, to_linear(rock) * 1.2 * td, talus);
+		// rock face on the slopes
+		vec3 rk = tri(rock_albedo, v_world * rock_scale, w);
+		vec3 rd = detail_of(rk, textureLod(rock_albedo, vec2(0.5), 12.0).rgb);
+		r = to_linear(rock) * (0.75 + 0.4 * fbm(v_world.xy * 0.5 + v_world.zy * 0.5)) * rd;
+		vec2 gn = texture(ground_normal, gp).rg * 2.0 - 1.0;
+		vec3 n_ground = normalize(vec3(gn.x * ground_amount, 1.0, gn.y * ground_amount));
+		vec3 n_ground_w = normalize(v_wn + n_ground - vec3(0.0, 1.0, 0.0));
+		vec3 wn = n_ground_w;
+		wn = normalize(mix(wn, tri_n(talus_normal, v_world * talus_scale, w, v_wn), talus));
+		wn = normalize(mix(wn, tri_n(rock_normal, v_world * rock_scale, w, v_wn), slope));
+		NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+	}
 	c = mix(c, r, slope);
 	ALBEDO = c;
-	ROUGHNESS = 0.95;
+	ROUGHNESS = rough;
 	SPECULAR = 0.2;
-	AO = 1.0 - 0.35 * pock;
+	AO = ao;
 }

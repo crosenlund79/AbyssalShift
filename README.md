@@ -134,8 +134,26 @@ battery fitted, two free) for future replacement / upgrade modules.
 
 ## How it is built
 
-Godot **4.7.2**, Forward+. Everything is generated from code at start-up
-(about 3 s); the only packaged assets are sounds.
+Godot **4.7.2**, Forward+. The rig is generated from code at start-up
+(about 3 s); packaged assets are sounds and a library of CC0 Poly Haven
+models and scanned materials.
+
+- **New: Poly Haven asset library** (`assets/polyhaven/`, catalogue in
+  [`assets/polyhaven/CATALOGUE.md`](assets/polyhaven/CATALOGUE.md), contact
+  sheet `docs/screenshots/assets/contact_sheet.jpg`): 18 models and 10
+  tiling materials (CC0), fetched and optimised by
+  `tools/polyhaven_fetch.py`, reached through `src/assets/prop_library.gd`
+  (`PropLibrary`: whole models, single components of the modular kits,
+  tiling ORM materials, lamp surfaces). In the rig: a galvanised overhead
+  supply duct with registers, light switches, conduit and an isolator,
+  seawater-cooling lines with valves, the winch / ROV power board, fire
+  extinguishers and manual call points, the wet-lab microscope, an open
+  toolbox, the clamp-on bench lamp, a brass reading sconce in the bunk, a
+  succulent and a leather notebook; rubber floor tiles forward of the
+  watertight bulkhead and diamond plate aft and in the porch; scanned rust
+  in the outer skin's seams. Outside: scanned gravel, sediment, talus and
+  rock face on the sea floor (per site), textured boulders and a scanned
+  rock outcrop at each site. Before / after: `docs/screenshots/assets/`.
 
 - **Operation 001** (`src/game/`): `Operation` owns the shift (state,
   rules, input for panels and modes, save / load) and wires the pure-data

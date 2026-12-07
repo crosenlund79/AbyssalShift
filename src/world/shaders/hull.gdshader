@@ -24,6 +24,9 @@ uniform float clip_y = 0.0;
 // clip box: an opening cut through skins where a passage joins two hulls
 uniform vec3 box_min = vec3(0.0);
 uniform vec3 box_max = vec3(0.0);
+// exterior: rust colour from a scanned texture (Poly Haven rusty_metal_06)
+uniform sampler2D rust_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float use_rust_texture = 0.0;
 
 varying vec3 v_world;
 varying vec3 v_wn;
@@ -101,7 +104,15 @@ void fragment() {
 	if (exterior > 0.5) {
 		// rust bleeding down from seams and rivets
 		float bleed = smoothstep(0.55, 0.8, fbm2(vec2(UV.x * 6.0, UV.y * 0.8) + 3.0)) * (0.4 + 0.6 * seam);
-		c = mix(c, to_linear(vec3(0.36, 0.2, 0.1)) * (0.7 + 0.6 * g2), clamp(bleed + seam * 0.4, 0.0, 1.0) * 0.6);
+		vec3 rust = to_linear(vec3(0.36, 0.2, 0.1)) * (0.7 + 0.6 * g2);
+		if (use_rust_texture > 0.5) {
+			// the scan's rusty parts (saturated orange), not its white paint
+			vec3 rt = texture(rust_albedo, UV * vec2(0.6, 0.35)).rgb;
+			float rm = clamp((rt.r - rt.b) * 5.0, 0.0, 1.0);
+			rust = mix(rust, rt * 0.75, rm);
+			bleed *= 0.55 + 0.6 * rm;
+		}
+		c = mix(c, rust, clamp(bleed + seam * 0.4, 0.0, 1.0) * 0.6);
 		// biofouling / sediment on top
 		float up = smoothstep(0.1, 0.8, v_wn.y + (g - 0.5) * 0.6);
 		vec3 sed = to_linear(vec3(0.42, 0.38, 0.3)) * (0.75 + 0.5 * g2);

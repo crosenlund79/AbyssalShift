@@ -1,0 +1,230 @@
+{
+ "binder_notebook": {
+  "authors": {
+   "DaDrood": "All"
+  },
+  "name": "Binder Notebook",
+  "res": "1k",
+  "type": "model"
+ },
+ "coast_rocks_03": {
+  "authors": {
+   "Rico Cilliers": "cleanup",
+   "Rob Tuytel": "Photography, processing"
+  },
+  "name": "Coast Rocks 03",
+  "res": "2k",
+  "type": "model"
+ },
+ "coral_gravel": {
+  "authors": {
+   "Rob Tuytel": "All"
+  },
+  "name": "Coral Gravel",
+  "res": "2k",
+  "type": "material"
+ },
+ "desk_lamp_arm_01": {
+  "authors": {
+   "Kuutti Siitonen": "Modeling & texturing",
+   "Yann Kervran": "Rigging"
+  },
+  "name": "Desk Lamp Arm 01",
+  "res": "1k",
+  "type": "model"
+ },
+ "fire_alarm": {
+  "authors": {
+   "Slinc": "All"
+  },
+  "name": "Fire Alarm",
+  "res": "1k",
+  "type": "model"
+ },
+ "gray_rocks": {
+  "authors": {
+   "Dimitrios Savva": "All"
+  },
+  "name": "Gray Rocks",
+  "res": "2k",
+  "type": "material"
+ },
+ "industrial_microscope": {
+  "authors": {
+   "Lukas Walzer": "All"
+  },
+  "name": "Industrial Microscope",
+  "res": "1k",
+  "type": "model"
+ },
+ "industrial_wall_sconce": {
+  "authors": {
+   "Ulan Cabanilla": "All"
+  },
+  "name": "Industrial Wall Sconce",
+  "res": "1k",
+  "type": "model"
+ },
+ "korean_fire_extinguisher_01": {
+  "authors": {
+   "UM JOORIN": "All"
+  },
+  "name": "Korean Fire Extinguisher 01",
+  "res": "1k",
+  "type": "model"
+ },
+ "metal_office_desk": {
+  "authors": {
+   "Ulan Cabanilla": "All"
+  },
+  "name": "Metal Office Desk",
+  "res": "2k",
+  "type": "model"
+ },
+ "metal_plate": {
+  "authors": {
+   "Rob Tuytel": "All"
+  },
+  "name": "Metal Plate",
+  "res": "2k",
+  "type": "material"
+ },
+ "metal_toolbox": {
+  "authors": {
+   "Mateusz Sadek": "All"
+  },
+  "name": "Metal Toolbox",
+  "res": "1k",
+  "type": "model"
+ },
+ "modular_airduct_circular_01": {
+  "authors": {
+   "Riley Queen": "All"
+  },
+  "name": "Modular Airduct Circular 01",
+  "res": "2k",
+  "type": "model"
+ },
+ "modular_airduct_rectangular_01": {
+  "authors": {
+   "James Ray Cock": "All"
+  },
+  "name": "Modular Airduct Rectangular 01",
+  "res": "2k",
+  "type": "model"
+ },
+ "modular_electric_cables": {
+  "authors": {
+   "Kuutti Siitonen": "All"
+  },
+  "name": "Modular Electric Cables",
+  "res": "2k",
+  "type": "model"
+ },
+ "modular_industrial_pipes_01": {
+  "authors": {
+   "Jorge Camacho": "All"
+  },
+  "name": "Modular Industrial Pipes 01",
+  "res": "2k",
+  "type": "model"
+ },
+ "modular_pipes": {
+  "authors": {
+   "Kuutti Siitonen": "All"
+  },
+  "name": "Modular Pipes",
+  "res": "2k",
+  "type": "model"
+ },
+ "potted_plant_04": {
+  "authors": {
+   "James Ray Cock": "All"
+  },
+  "name": "Potted Plant 04",
+  "res": "1k",
+  "type": "model"
+ },
+ "power_box_01": {
+  "authors": {
+   "Rico Cilliers": "Modeling & Texturing",
+   "Yann Kervran": "Rigging"
+  },
+  "name": "Power Box 01",
+  "res": "1k",
+  "type": "model"
+ },
+ "rock_face_03": {
+  "authors": {
+   "Dario Barresi": "Photography",
+   "Rico Cilliers": "Processing"
+  },
+  "name": "Rock Face 03",
+  "res": "2k",
+  "type": "material"
+ },
+ "rock_ground": {
+  "authors": {
+   "Rob Tuytel": "All"
+  },
+  "name": "Rock Ground",
+  "res": "2k",
+  "type": "material"
+ },
+ "rubber_tiles": {
+  "authors": {
+   "Amal Kumar": "All"
+  },
+  "name": "Rubber Tiles",
+  "res": "2k",
+  "type": "material"
+ },
+ "rusty_metal_02": {
+  "authors": {
+   "Rob Tuytel": "All"
+  },
+  "name": "Rusty Metal 02",
+  "res": "2k",
+  "type": "material"
+ },
+ "rusty_metal_06": {
+  "authors": {
+   "Amal Kumar": "All"
+  },
+  "name": "Rusty Metal 06",
+  "res": "2k",
+  "type": "material"
+ },
+ "rusty_metal_grid": {
+  "authors": {
+   "Amal Kumar": "All"
+  },
+  "name": "Rusty Metal Grid",
+  "res": "2k",
+  "type": "material"
+ },
+ "rusty_metal_sheet": {
+  "authors": {
+   "Amal Kumar": "All"
+  },
+  "name": "Rusty Metal Sheet",
+  "res": "2k",
+  "type": "material"
+ },
+ "tool_cart": {
+  "authors": {
+   "Savva Zakharov": "All"
+  },
+  "name": "Tool Cart",
+  "res": "2k",
+  "type": "model"
+ },
+ "worn_metal_rack": {
+  "authors": {
+   "Luca B": "All"
+  },
+  "name": "Worn Metal Rack",
+  "res": "2k",
+  "type": "model"
+ }
+}
