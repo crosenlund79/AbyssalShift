@@ -792,7 +792,7 @@ func _fittings() -> void:
 			_ph(self, PIPES, Transform3D(Basis.IDENTITY, Vector3(r[0], sy, wall)), "pipe_support_metal")
 	_sign(self, "SW COOLING  ·  SUPPLY  |  RETURN", Vector3(1.03, 1.7, wall + 0.005), 0.0, 22, Color(0.15, 0.3, 0.55))
 	_ph(self, "korean_fire_extinguisher_01", RigProps.xf(Vector3(1.0, 0.0, BULKHEAD_Z - 0.23), -90.0))
-	var arm := _ph(self, "desk_lamp_arm_01", RigProps.xf(Vector3(-0.95, 0.885, -4.3), -90.0))
+	var arm := _ph(self, "desk_lamp_arm_01", RigProps.xf(Vector3(-0.88, 0.885, -4.12), 180.0))
 	work_lamp_mesh = PropLibrary.meshes(arm)[0]
 	var bulb := PropLibrary.surface_named(work_lamp_mesh, "light")
 	if bulb >= 0:
@@ -800,7 +800,7 @@ func _fittings() -> void:
 		var head := work_lamp_mesh.global_transform * PropLibrary.surface_bounds(work_lamp_mesh, bulb).get_center()
 		var spot := get_node("WorkLamp") as SpotLight3D
 		spot.position = head + Vector3(0, -0.05, 0)
-		spot.look_at(head + Vector3(-0.3, -1.0, 0.0), Vector3.FORWARD)
+		spot.look_at(head + Vector3(-0.1, -1.0, 0.45), Vector3.FORWARD)
 	# --- wet porch: the winch power board, a call point by the door
 	var pa := -1.75
 	var pd := Vector3(cos(pa), 0, sin(pa))
