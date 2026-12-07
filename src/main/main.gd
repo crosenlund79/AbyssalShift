@@ -1189,7 +1189,7 @@ func _shots_assets(dir: String) -> void:
 	]
 	for sc in [Scenario.SHELF, Scenario.DEEP, Scenario.ABYSSAL]:
 		var key: String = Scenario.get_data(sc).key
-		var any := wanted.call("b_dome_" + key)
+		var any: bool = wanted.call("b_dome_" + key)
 		for e in ext:
 			any = any or wanted.call("c_%s_%s" % [e[0], key])
 		if not any:
