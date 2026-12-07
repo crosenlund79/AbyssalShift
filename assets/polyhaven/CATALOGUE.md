@@ -57,7 +57,7 @@ resolution and authors). Viewing: `docs/screenshots/assets/contact_sheet.jpg`.
 | Potted Plant 04 (`potted_plant_04`) | [link](https://polyhaven.com/a/potted_plant_04) · James Ray Cock | 1K | 0.17·0.27·0.19 | ground, dirt, plant, pot | Personal belongings | **Integrated:** a succulent at the aft end of the galley counter |
 | Binder Notebook (`binder_notebook`) | [link](https://polyhaven.com/a/binder_notebook) · DaDrood | 1K | 0.58·0.03·0.20 (both) | `binder_notebook` (open), `binder_notebook_closed` | Personal belongings | **Integrated:** the closed leather notebook on the fold table; the open one is prepared |
 | Metal Office Desk (`metal_office_desk`) | [link](https://polyhaven.com/a/metal_office_desk) · Ulan Cabanilla | 2K | 2.00·0.79·0.95 | desk, 6 drawers, 2 trays | Office / topside spaces | Prepared, unused (the rig's desks are built into the hull curve) |
-| Coast Rocks 03 (`coast_rocks_03`) | [link](https://polyhaven.com/a/coast_rocks_03) · Rob Tuytel, Rico Cilliers | 2K (decimated) | 21.1·3.2·28.3 | one scan | Sea-floor outcrops | **Integrated:** one outcrop per site, recoloured to the site palette, sediment on top, counts as rocky ground for the ROV tether |
+| Coast Rocks 03 (`coast_rocks_03`) | [link](https://polyhaven.com/a/coast_rocks_03) · Rob Tuytel, Rico Cilliers | 2K (decimated) | 21.1·3.2·28.3 | one scan | Sea-floor outcrops | **Integrated:** one outcrop per site (heights exaggerated 1.5x, base seated below the lowest ground of its footprint), recoloured to the site palette, sediment on top, counts as rocky ground for the ROV tether |
 
 ## Tiling materials
 
