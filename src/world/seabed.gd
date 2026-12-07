@@ -279,16 +279,19 @@ func _outcrops() -> void:
 	for mi in PropLibrary.meshes(n):
 		mi.material_override = m
 	var s: float = o[2]
-	var half := Vector2(9.0, 12.0) * s
+	var half := Vector2(14.0, 14.0) * s   # rocky-ground cells: any heading
 	# seat the scan's base (1.44 m below its origin) just under the lowest
 	# ground of its footprint, so it rises from the sediment and never floats;
 	# heights exaggerated 1.5x, so the low coastal shelf reads as an outcrop
 	var low := INF
-	for fx in 5:
-		for fz in 5:
-			low = minf(low, height(at.x + half.x * (fx / 2.0 - 1.0), at.z + half.y * (fz / 2.0 - 1.0)))
+	var rot := Basis(Vector3.UP, o[1])
+	for fx in 7:
+		for fz in 7:
+			# the scan spans x -9.6..11.5, z -14.9..13.4 m in its own frame
+			var q := at + rot * (Vector3(lerpf(-9.6, 11.5, fx / 6.0), 0.0, lerpf(-14.9, 13.4, fz / 6.0)) * s)
+			low = minf(low, height(q.x, q.z))
 	var sy := s * 1.5
-	n.transform = Transform3D(Basis(Vector3.UP, o[1]) * Basis.from_scale(Vector3(s, sy, s)), Vector3(at.x, low - 0.25 + 1.44 * sy, at.z))
+	n.transform = Transform3D(rot * Basis.from_scale(Vector3(s, sy, s)), Vector3(at.x, low - 0.25 + 1.44 * sy, at.z))
 	add_child(n)
 	for gx in range(floori((at.x - half.x) / 3.0), floori((at.x + half.x) / 3.0) + 1):
 		for gz in range(floori((at.z - half.y) / 3.0), floori((at.z + half.y) / 3.0) + 1):
