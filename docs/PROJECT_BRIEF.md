@@ -25,6 +25,7 @@ This file **records** decisions and approvals for Abyssal Shift; it never grants
 - **Out of scope:** Paid assets or services, unrelated gameplay changes, forcing every asset into the rig, clutter or derelict-looking corrosion.
 - **Acceptance criteria / done when:** Assets integrated and catalogued; basic regression (`-- --smoke`) and screenshot checks; Windows x64 build link; report. The user performs the hands-on playtest. Not merged to `main` without approval.
 - **Relevant checks:** `-- --smoke`; comparison tour `-- --shots=<dir> --only=assets [--pick=a04,c_seabed_B]`; contact sheet `godot --path . -s tools/asset_gallery.gd -- --out=<dir>`.
+- **Verification (2026-12-07):** headless smoke 123 pass / 10 fail, identical to the `ae5513e` baseline (the 10 need a display: simulated mouse / key input); with a virtual display those 10 pass, 130 / 133 checks run without a failure before the 30-min software-rendering limit. Comparison tour, outcrop views and contact sheet in `docs/screenshots/assets/`. Windows x64 builds green on every push.
 - **Baseline:** Operation 001 at commit `ae5513e`.
 
 ### Previous objective: Operation 001 "First Research Shift" (delivered 2026-12-03)
