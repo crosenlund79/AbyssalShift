@@ -1218,10 +1218,12 @@ func _shots_assets(dir: String) -> void:
 		if wanted.call("c_outcrop_" + key) and Seabed.OUTCROPS.has(sc):
 			# the scanned outcrop, seen from the rig's side
 			var o: Vector3 = Seabed.OUTCROPS[sc][0]
-			var p := o.lerp(Vector3.ZERO, 0.5)
+			var p := o.lerp(Vector3.ZERO, 0.4)
 			p.y = seabed.height(p.x, p.z) + 3.0
-			cam.place(p, o + Vector3(0, seabed.height(o.x, o.z) + 1.5, 0))
+			cam.place(p, o + Vector3(0, seabed.height(o.x, o.z) + 1.0, 0))
+			cam.lamp.visible = sc != Scenario.SHELF      # beyond daylight: the camera lamp
 			await _wait(2.0)
 			get_viewport().get_texture().get_image().save_png(dir.path_join("c_outcrop_%s.png" % key))
+			cam.lamp.visible = false
 			print("shot outcrop ", key)
 		_toggle_camera()
