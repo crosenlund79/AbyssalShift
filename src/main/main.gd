@@ -1193,7 +1193,7 @@ func _shots_assets(dir: String) -> void:
 	]
 	for sc in [Scenario.SHELF, Scenario.DEEP, Scenario.ABYSSAL]:
 		var key: String = Scenario.get_data(sc).key
-		var any: bool = wanted.call("b_dome_" + key)
+		var any: bool = wanted.call("b_dome_" + key) or wanted.call("c_outcrop_" + key)
 		for e in ext:
 			any = any or wanted.call("c_%s_%s" % [e[0], key])
 		if not any:
@@ -1215,4 +1215,13 @@ func _shots_assets(dir: String) -> void:
 			await _wait(2.0)
 			get_viewport().get_texture().get_image().save_png(dir.path_join("c_%s_%s.png" % [e[0], key]))
 			print("shot ", e[0], " ", key)
+		if wanted.call("c_outcrop_" + key) and Seabed.OUTCROPS.has(sc):
+			# the scanned outcrop, seen from the rig's side
+			var o: Vector3 = Seabed.OUTCROPS[sc][0]
+			var p := o.lerp(Vector3.ZERO, 0.5)
+			p.y = seabed.height(p.x, p.z) + 3.0
+			cam.place(p, o + Vector3(0, seabed.height(o.x, o.z) + 1.5, 0))
+			await _wait(2.0)
+			get_viewport().get_texture().get_image().save_png(dir.path_join("c_outcrop_%s.png" % key))
+			print("shot outcrop ", key)
 		_toggle_camera()
