@@ -745,9 +745,10 @@ func _vent_duct(z0: float, z1: float) -> void:
 			l = 0.6 * S
 		PropLibrary.retone(_ph(self, ID, Transform3D(b, Vector3(c.x, c.y, z)), piece), DUCT_TONE, 0.45)
 		z += l
-	# return-air intake grille closing the aft end of the run
-	var gb := b * Basis(Vector3.UP, PI) * Basis.from_scale(Vector3(1.2, 1.22, 1.0))
-	_ph(self, ID, Transform3D(gb, Vector3(c.x, c.y, z0)), ID + "_vent_02")
+	# grilles closing both ends of the run (return air aft, supply at the bow)
+	var gs := Basis.from_scale(Vector3(1.2, 1.22, 1.0))
+	_ph(self, ID, Transform3D(b * Basis(Vector3.UP, PI) * gs, Vector3(c.x, c.y, z0)), ID + "_vent_02")
+	_ph(self, ID, Transform3D(b * gs, Vector3(c.x, c.y, z)), ID + "_vent_02")
 	var vz := z0 + 0.7
 	while vz < z1 - 0.3:
 		_ph(self, ID, Transform3D(b * Basis(Vector3.RIGHT, PI * 0.5), Vector3(c.x, c.y, vz) + b * Vector3(0, -0.262, 0)), ID + "_vent_01")
