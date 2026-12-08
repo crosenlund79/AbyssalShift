@@ -21,7 +21,7 @@ This file **records** decisions and approvals for Abyssal Shift; it never grants
 
 ## Current approved development objective
 
-**Status: In progress (2026-12-08).**
+**Status: Delivered for review (2026-12-08); owner acceptance pending. Not merged into `main`.**
 
 - **User approval (reference / summary):** User message 2026-12-08, "Proceed with option 2" — consolidation of O002 and the Poly Haven work on a dedicated integration branch, then completion of the commission "Abyssal Shift — Asset Integration & Playtest Refinement" (2026-12-07).
 - **Objective:** One consolidated version of Abyssal Shift: O002 functionality + the Poly Haven improvements + the remaining commissioned asset acquisition and graphical overhaul + confirmed technical corrections.

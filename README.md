@@ -1,5 +1,10 @@
 # Abyssal Shift
 
+> **Working baseline:** this branch, `claude/consolidated-baseline`, is the
+> authoritative version for all further work (Operation 002 "A Purpose
+> Beneath" + the Poly Haven integration + the consolidated asset commission,
+> 2026-12-08). See `docs/PROJECT_BRIEF.md`.
+
 **Operation 001 — "First Research Shift".** MRV-1 *Haldane* is a compact,
 mobile deep-sea research rig. You are its only inhabitant and operator: you
 live in it, run its laboratory and its ROV, keep its machinery alive, and the
@@ -140,8 +145,9 @@ models and scanned materials.
 
 - **New: Poly Haven asset library** (`assets/polyhaven/`, catalogue in
   [`assets/polyhaven/CATALOGUE.md`](assets/polyhaven/CATALOGUE.md), contact
-  sheet `docs/screenshots/assets/contact_sheet.jpg`): 18 models and 10
-  tiling materials (CC0), fetched and optimised by
+  sheet `docs/screenshots/assets/contact_sheet.jpg`): 64 models and 26
+  tiling materials (CC0; 37 prepared items are not yet used and are left out
+  of the export), fetched and optimised by
   `tools/polyhaven_fetch.py`, reached through `src/assets/prop_library.gd`
   (`PropLibrary`: whole models, single components of the modular kits,
   tiling ORM materials, lamp surfaces). In the rig: a galvanised overhead
@@ -153,7 +159,12 @@ models and scanned materials.
   watertight bulkhead and diamond plate aft and in the porch; scanned rust
   in the outer skin's seams. Outside: scanned gravel, sediment, talus and
   rock face on the sea floor (per site), textured boulders and a scanned
-  rock outcrop at each site. Before / after: `docs/screenshots/assets/`.
+  rock outcrop at each site. Consolidated baseline: a distinct ground per
+  site (rippled sand and gravel at A; dark gravel, basalt patches and vent
+  staining at B; fine ooze at C), scanned rock formations and rubble placed
+  clear of every geology and sampling site, colonies at B, engineering detail
+  on the rig, ROV and transport, a few more fittings and belongings inside.
+  Before / after: `docs/screenshots/consolidated/` (`--only=compare`).
 
 - **Operation 001** (`src/game/`): `Operation` owns the shift (state,
   rules, input for panels and modes, save / load) and wires the pure-data

@@ -1,8 +1,13 @@
 # Poly Haven integration — screenshots
 
+> **Consolidated baseline (2026-12-08):** `contact_sheet.jpg` now shows the complete library (64 models,
+> 26 materials). The `compare/` views and the table below are the historical record of the Poly Haven branch
+> (2026-12-07); the current integrated / unused status is in `assets/polyhaven/CATALOGUE.md`, and the
+> consolidated before / after views are in `docs/screenshots/consolidated/`.
+
 Asset catalogue: `assets/polyhaven/CATALOGUE.md` (source links, licence, components, status).
 
-- `contact_sheet.jpg` — every prepared asset: 18 models, 10 materials. Green = integrated, grey = prepared, unused.
+- `contact_sheet.jpg` — every prepared asset (consolidated: 64 models, 26 materials).
 - `compare/*.jpg` — before (Operation 001, `ae5513e`) | after, from identical viewpoints. Regenerate with
   `godot --path . -- --shots=<dir> --only=assets [--pick=a04,c_seabed_B]`, once on each commit.
   - `a01`–`a13` interior: control and dome, ROV station, wet lab, microscope bench, bunk, galley and table,

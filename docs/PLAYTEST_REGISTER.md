@@ -23,6 +23,8 @@ Cumulative, version-controlled record of owner playtests. Test IDs are permanent
 |---|---|---|
 | O001 "First Research Shift" | `ae5513e` (merged to `main`) | 2026-12-03: 37 cases — 21 Passed, 3 Refinement, 5 Failed, 8 Unknown |
 | O002 "A Purpose Beneath" | see the O002 delivery report | pending |
+| Poly Haven integration (VP004 look) | `d64b514` (`claude/practical-fermat-yoqv8c`) | none recorded (superseded by the consolidated build) |
+| **Consolidated baseline** (O002 + Poly Haven + asset commission) | `claude/consolidated-baseline` (see the delivery report) | pending — no O002 owner results exist yet; Open / Unknown cases are not defects |
 
 ---
 
@@ -52,7 +54,7 @@ Cumulative, version-controlled record of owner playtests. Test IDs are permanent
 | ID | Test | O001 | Owner (current) | Tech (O002) | Notes |
 |---|---|---|---|---|---|
 | 3.1 | Exit the rig at 100 m | Passed | Passed | — | |
-| 3.2 | Movement, controls and visibility | Passed | Passed | — | |
+| 3.2 | Movement, controls and visibility | Passed | **Reopened** | — | Consolidated baseline: the 100 m sea floor changed (rippled sand, rock formations, rubble); the diver routes to the stakes are kept clear. |
 | 3.3 | Observe and photograph marine life | Passed | Passed | — | O002 renamed species to the Izu-Ogasawara region (see 15.2). |
 | 3.4 | Return to the rig | Unknown | Unknown | ops: dive and return | O001: "Return to rig not tested." |
 | 3.5 | Diving restricted at greater depths | Passed | Passed | — | |
@@ -66,7 +68,7 @@ Cumulative, version-controlled record of owner playtests. Test IDs are permanent
 | 4.3 | Physical sample collection | Unknown | Unknown | ops: claw and gas samples | O001: "not tested." O002 extends sampling (see 11.x). |
 | 4.4 | Maximum tether range | Unknown | Unknown | logic | O001: "not tested." |
 | 4.5 | Rocky terrain and tether consequences | Unknown | Unknown | logic | O001: "Passed rocky terrain without apparent tether consequences." O002 improves tether feedback only (see 14.x). |
-| 4.6 | Tether snag | Unknown | Unknown | logic | O001: "No tether snag encountered." Snag frequency deliberately unchanged in O002. |
+| 4.6 | Tether snag | Unknown | Unknown | logic | O001: "No tether snag encountered." Snag frequency deliberately unchanged in O002. Consolidated baseline: the new rock formations and outcrops count as rocky (snag) ground. |
 | 4.7 | Docking and recovery | Passed | **Reopened** | a1: launch panel | Recovery now uses the launch panel. |
 | 4.8 | ROV loss and replacement | Unknown | Unknown | logic, ops | O001: "not encountered." O002: replacement costs credits; loaner ROV (see 10.x). |
 
@@ -189,6 +191,54 @@ Cumulative, version-controlled record of owner playtests. Test IDs are permanent
 | 15.3 | Topside office chatter uses existing recordings only | Open | — | No new Japanese voices |
 | 15.4 | An O001 save (v1) continues in O002 (migration to v2) | Open | logic | |
 | 15.5 | One save = one site and one career; New Shift warns before overwriting | Open | — | |
+
+## 16 — Consolidated baseline: graphics and merge integration
+
+| ID | Test | Owner | Tech | Notes |
+|---|---|---|---|---|
+| 16.1 | Interior Poly Haven fittings (ventilation duct, pipes, switches, microscope, extinguishers, call points, lamps, notebook, succulent) read as part of a maintained, lived-in rig | Open | compare shots | Kept from the Poly Haven branch, adapted to the O002 layout |
+| 16.2 | Interior refinement: scanned bench vice, porch life jacket and boots, lab clipboard and hand lens, spectacles, thermos, galley stores, bunk pillow, alarm clock — personal, not cluttered; no interaction or walkway blocked | Open | compare shots | |
+| 16.3 | Wet porch: power board DB-3 beside (not behind) the logistics panel; launch and logistics panels readable | Open | compare shots, a1 | Merge conflict fixed |
+| 16.4 | Site A: rippled sand with gravel patches, varied rocks, a low ridge; reefs, seep, stakes, stations and the fossil slab unobstructed | Open | compare shots, ops | |
+| 16.5 | Site B: dark volcanic gravel, basalt patches, oxide staining around the vents, jagged and mineral-stained formations, colonies; vent field, crust outcrop, stations and the chimney spire unobstructed | Open | compare shots, ops | Outcrop moved off the vent field |
+| 16.6 | Site C: fine ooze, nodules, a few large imposing rocks, sparse and dark; seep, terrace, nodule plot, stations and the shark tooth unobstructed | Open | compare shots | Outcrop moved off the rare find |
+| 16.7 | Rig exterior detail: welds, access panels, HP air and ballast lines, leg hydraulics, thruster guards, anodes, stencils — maintained, not rusty; silhouette unchanged | Open | compare shots | |
+| 16.8 | ROV and transport detail (guards, grab bars, hoses, bands, rails, markings); docking and movement unchanged | Open | ops | |
+| 16.9 | Performance at Low / Medium / High with the new exteriors (rubble and colonies thin on Low) | Open | perf | Owner hardware decides |
+| 16.10 | All audio and the 127 EMMA recordings present and playing | Open | logic | |
+
+---
+
+## Technical verification (consolidated baseline, Claude — not owner acceptance)
+
+Run on software rendering (lavapipe, 1280×720) in the development container, 2026-12-08, on `claude/consolidated-baseline`:
+
+| Section | Result | Covers (merge-affected) |
+|---|---|---|
+| `--smoke=logic` (headless) | SMOKE OK — 65 passed, 0 failed | O002 rules and persistence unchanged by the merge; all 127 EMMA recordings packaged |
+| `--smoke=a1` | SMOKE OK — 85 passed, 0 failed (incl. the subtitle-expiry check not re-run for O002) | menu, tabs, chair, inspection cards, schematic, breaker, launch panel, subtitles |
+| `--smoke=deck` | SMOKE OK — 75 passed, 0 failed | deck hatches, shutters, overlay gating with the refined interior |
+| `--smoke=perf` | SMOKE OK — 72 passed, 0 failed | presets keep all research organisms with the new scatter / colonies; Low faster than High |
+| `--smoke=ops` | SMOKE OK — 93 passed, 0 failed | samples, stations, features, transport docking and crates, logistics panel beside the moved power board, diver samples at 100 m |
+
+Before / after views: `-- --shots=<dir> --only=compare` on O002 `2c9798c` and on this branch (`docs/screenshots/consolidated/`).
+
+Performance (relative only; software renderer, ms per frame · draw calls; O002 figures above):
+
+| View | High | Medium | Low |
+|---|---|---|---|
+| Control room | 5,520 ms · 4,510 | 3,658 ms · 3,827 | 2,388 ms · 2,957 |
+| Observation deck | 3,004 ms · 2,014 | 2,572 ms · 2,010 | 1,614 ms · 1,538 |
+
+The extra draw calls are the interior refinements and the new exterior set pieces visible through the viewport; frame time on this CPU renderer did not rise. Real frame rates need the owner's hardware (8.4, 16.9).
+
+## Delivery checklist (consolidated baseline)
+
+Focused owner checklist for the consolidated build; it carries the O002 checklist forward, since no O002 owner results exist yet.
+
+1. **O002 checklist, unchanged:** items 1–4 of the O002 checklist below (previously failed or refined, outstanding unverified, materially affected, new O002 functionality 7.x–15.x).
+2. **Merge-affected:** 3.2 (100 m sea floor), 4.5 / 4.6 (snag ground), 8.1–8.4 (presets with the new exteriors), 12.x (porch: logistics panel and crates beside the moved power board).
+3. **New graphics:** 16.1–16.10 — interior first, then a short exterior look at each site from the dome and the inspection camera (C), and one ROV dive near the formations.
 
 ---
 
