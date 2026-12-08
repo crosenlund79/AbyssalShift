@@ -6,6 +6,7 @@ extends CanvasLayer
 ##             the autosave), Continue (when a save exists), Operating
 ##             Manual, Quit
 ##   loading - while the world is built after New Shift / Continue
+##   settings - display, graphics, controls, audio, subtitles (both menus)
 ##   pause   - over the running game: Resume, Operating Manual, Save and
 ##             return to menu, Quit
 ## The manual (OBS-003) has one tab per topic plus the rig schematic
@@ -17,6 +18,7 @@ signal resume
 signal save_and_menu
 signal quit_game
 signal graphics_changed
+signal settings_changed
 
 var mode := "main"
 var schematic: RigSchematic
@@ -30,6 +32,8 @@ var _note: Label
 var _loading: Label
 var _manual: Control
 var _tabs: TabContainer
+var _settings: Control
+var _settings_grid: GridContainer
 var _has_save := false
 var _save_info := ""
 
@@ -84,6 +88,7 @@ func _ready() -> void:
 	_loading.visible = false
 	_root.add_child(_loading)
 	_build_manual()
+	_build_settings()
 	visible = false
 
 
@@ -176,7 +181,7 @@ func open_main(has_save: bool, save_info := "") -> void:
 	_button("New Shift", _choose_site)
 	_button("Continue" + ("   ·   " + save_info if save_info != "" else ""), func() -> void: continue_shift.emit(), has_save)
 	_button("Operating Manual", open_manual)
-	_graphics_button()
+	_button("Settings", open_settings)
 	_button("Quit", func() -> void: quit_game.emit())
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -199,26 +204,163 @@ func open_pause() -> void:
 	_clear()
 	_button("Resume", func() -> void: resume.emit())
 	_button("Operating Manual", open_manual)
-	_graphics_button()
+	_button("Settings", open_settings)
 	_button("Save and return to main menu", func() -> void: save_and_menu.emit())
 	_button("Quit (progress is saved)", func() -> void: quit_game.emit())
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
-## O002 A2: Low / Medium / High, stored in user://settings.cfg.
-func _graphics_button() -> void:
-	_button("Graphics: " + GraphicsSettings.NAMES[GraphicsSettings.load_settings()], func() -> void:
-		GraphicsSettings.cycle()
-		graphics_changed.emit()
-		_note.text = "Graphics preset: %s. School sizes and seabed detail follow when a shift is next loaded; F3 shows the frame rate." % GraphicsSettings.NAMES[GraphicsSettings.preset]
-		for b in _box.get_children():
-			if b is Button and (b as Button).text.begins_with("Graphics:"):
-				(b as Button).text = "Graphics: " + GraphicsSettings.NAMES[GraphicsSettings.preset])
-
-
 func close() -> void:
 	visible = false
 	_manual.visible = false
+	_settings.visible = false
+
+
+# --- settings -----------------------------------------------------------------
+
+func _build_settings() -> void:
+	_settings = PanelContainer.new()
+	_settings.set_anchors_preset(Control.PRESET_CENTER)
+	_settings.custom_minimum_size = Vector2(760, 0)
+	_settings.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_settings.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.035, 0.04, 0.96)
+	sb.border_color = Color(0.3, 0.45, 0.45)
+	sb.set_border_width_all(1)
+	sb.set_content_margin_all(22)
+	_settings.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	_settings.add_child(v)
+	v.add_child(_label("SETTINGS", 26, Color(0.9, 0.91, 0.86)))
+	v.add_child(_label("Changes apply at once and are kept between sessions.", 14, Color(0.55, 0.65, 0.65)))
+	_settings_grid = GridContainer.new()
+	_settings_grid.columns = 2
+	_settings_grid.add_theme_constant_override("h_separation", 24)
+	_settings_grid.add_theme_constant_override("v_separation", 8)
+	v.add_child(_settings_grid)
+	var back := Button.new()
+	back.text = "Back  (Esc)"
+	back.custom_minimum_size = Vector2(0, 40)
+	back.add_theme_font_size_override("font_size", 18)
+	back.pressed.connect(close_settings)
+	v.add_child(back)
+	_settings.visible = false
+	_root.add_child(_settings)
+
+
+func _row(name: String, c: Control) -> void:
+	var l := _label(name, 17, Color(0.78, 0.86, 0.86))
+	l.custom_minimum_size = Vector2(230, 0)
+	_settings_grid.add_child(l)
+	c.custom_minimum_size = Vector2(440, 32)
+	c.add_theme_font_size_override("font_size", 17)
+	_settings_grid.add_child(c)
+
+
+func _option(items: Array, selected: int, cb: Callable) -> OptionButton:
+	var o := OptionButton.new()
+	for it in items:
+		o.add_item(String(it))
+	o.selected = selected
+	o.item_selected.connect(cb)
+	return o
+
+
+func _check(on: bool, cb: Callable) -> CheckBox:
+	var c := CheckBox.new()
+	c.text = "On" if on else "Off"
+	c.button_pressed = on
+	c.toggled.connect(func(p: bool) -> void:
+		c.text = "On" if p else "Off"
+		cb.call(p))
+	return c
+
+
+func _slider(lo: float, hi: float, step: float, val: float, fmt: String, cb: Callable) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = step
+	s.value = val
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var l := _label(fmt % val, 17, Color(0.9, 0.91, 0.86))
+	l.custom_minimum_size = Vector2(70, 0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	s.value_changed.connect(func(x: float) -> void:
+		l.text = fmt % x
+		cb.call(x))
+	h.add_child(s)
+	h.add_child(l)
+	return h
+
+
+func _changed() -> void:
+	UserSettings.save_settings()
+	settings_changed.emit()
+
+
+func open_settings() -> void:
+	UserSettings.load_settings()
+	for c in _settings_grid.get_children():
+		c.queue_free()
+	var modes: Array = UserSettings.MODES.map(func(m: String) -> String: return UserSettings.MODE_NAMES[m])
+	_row("Display mode", _option(modes, UserSettings.MODES.find(UserSettings.window_mode), func(i: int) -> void:
+		UserSettings.window_mode = UserSettings.MODES[i]
+		_changed()))
+	var res: Array = UserSettings.resolutions()
+	_row("Resolution", _option(res.map(func(r: Vector2i) -> String: return "%d × %d" % [r.x, r.y]), res.find(UserSettings.resolution), func(i: int) -> void:
+		UserSettings.resolution = res[i]
+		_changed()))
+	var presets: Array = GraphicsSettings.PRESETS.map(func(p: String) -> String: return GraphicsSettings.NAMES[p])
+	_row("Graphics quality", _option(presets, GraphicsSettings.PRESETS.find(GraphicsSettings.load_settings()), func(i: int) -> void:
+		GraphicsSettings.preset = GraphicsSettings.PRESETS[i]
+		GraphicsSettings.save_settings()
+		graphics_changed.emit()
+		_changed()))
+	_row("VSync", _check(UserSettings.vsync, func(p: bool) -> void:
+		UserSettings.vsync = p
+		_changed()))
+	_row("Field of view", _slider(60, 100, 1, UserSettings.fov, "%d°", func(x: float) -> void:
+		UserSettings.fov = x
+		_changed()))
+	_row("Mouse sensitivity", _slider(0.2, 3.0, 0.05, UserSettings.sensitivity, "%.2f", func(x: float) -> void:
+		UserSettings.sensitivity = x
+		_changed()))
+	_row("Invert Y axis", _check(UserSettings.invert_y, func(p: bool) -> void:
+		UserSettings.invert_y = p
+		_changed()))
+	for k in [["master", "Master volume"], ["effects", "Effects volume"], ["ambient", "Ambient volume"], ["voice", "Voice volume"], ["music", "Music volume"]]:
+		var key: String = k[0]
+		_row(k[1], _slider(0, 100, 1, UserSettings.volume[key] * 100.0, "%d %%", func(x: float) -> void:
+			UserSettings.volume[key] = x / 100.0
+			_changed()))
+	_row("Subtitles", _check(UserSettings.subtitles, func(p: bool) -> void:
+		UserSettings.subtitles = p
+		_changed()))
+	visible = true
+	_col.visible = false
+	_settings.visible = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func settings_open() -> bool:
+	return visible and _settings.visible
+
+
+func close_settings() -> void:
+	_settings.visible = false
+	_col.visible = true
+
+
+## Esc leaves the settings page (before the game sees the key).
+func _input(e: InputEvent) -> void:
+	if settings_open() and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE:
+		close_settings()
+		get_viewport().set_input_as_handled()
 
 
 func _choose_site() -> void:

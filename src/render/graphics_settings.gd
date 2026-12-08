@@ -53,8 +53,9 @@ static func value(key: String) -> Variant:
 ## null before the world exists.
 static func apply(viewport: Viewport, env: Environment) -> void:
 	var t: Dictionary = TABLE[preset]
-	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if float(t.render_scale) < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
-	viewport.scaling_3d_scale = float(t.render_scale)
+	var rs := float(t.render_scale) * UserSettings.render_factor()
+	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if rs < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
+	viewport.scaling_3d_scale = rs
 	viewport.msaa_3d = Viewport.MSAA_2X if int(t.msaa) == 1 else Viewport.MSAA_DISABLED
 	viewport.positional_shadow_atlas_size = int(POSITIONAL_ATLAS * float(t.shadow))
 	RenderingServer.directional_shadow_atlas_set_size(int(DIRECTIONAL_ATLAS * float(t.shadow)), true)

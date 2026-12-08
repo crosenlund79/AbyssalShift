@@ -123,6 +123,7 @@ func _buses() -> void:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, nm)
 			AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
+	UserSettings.apply_audio()   # route into the Effects / Ambient / Voice volume buses
 	_bus_int = AudioServer.get_bus_index("Interior")
 	_bus_ext = AudioServer.get_bus_index("Exterior")
 	var rv := AudioEffectReverb.new()

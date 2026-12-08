@@ -132,6 +132,8 @@ const MAX_SUBS := 4
 
 
 func say(speaker: String, text: String, seconds: float, label := "") -> void:
+	if not UserSettings.subtitles:
+		return
 	for i in _subs.size():
 		if _subs[i].speaker == speaker:
 			_subs.remove_at(i)

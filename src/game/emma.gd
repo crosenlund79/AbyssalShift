@@ -185,7 +185,7 @@ func setup(p_op: Operation, p_hud: Hud) -> void:
 	op = p_op
 	hud = p_hud
 	_player = AudioStreamPlayer.new()
-	_player.bus = "SFX"
+	_player.bus = "Voice"
 	_player.volume_db = -2.0
 	add_child(_player)
 	_player.finished.connect(func() -> void: _frag_t = GameConfig.num("emma", "gap", 0.12))

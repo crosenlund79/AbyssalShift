@@ -31,6 +31,7 @@ This file **records** decisions and approvals for Abyssal Shift; it never grants
 - **Relevant module tests:** `-- --smoke=logic|a1|deck|perf|ops`.
 - **Relevant integration/manual checks:** `-- --shots=<dir> --only=compare` (the same viewpoints in any build; `--pick=` filters), `--only=assets`; the owner's playtest per `docs/PLAYTEST_REGISTER.md`.
 - **Baseline:** O002 `2c9798c` (`claude/adoring-mayer-2mokj2`) + Poly Haven `d64b514` (`claude/practical-fermat-yoqv8c`), merged at `1107c74`.
+- **Usability hotfix (user message 2026-12-08, "URGENT — inject these usability improvements"):** automatic mouse capture / release (menus, manual, settings, Alt+Tab) and a Settings page in the main and pause menus (display mode, resolution, graphics preset, VSync, field of view, mouse sensitivity, invert Y, master / effects / ambient / voice / music volume, subtitles), persisted in `user://settings.cfg`; one Windows build. No preflight or formal test pass (user instruction).
 - **Previous objective:** Operation 002 "A Purpose Beneath" — delivered for review 2026-12-03 (EMMA: 127 fragments, 1,630 credits within the 8,000 ceiling).
 
 ## Proposals awaiting user approval

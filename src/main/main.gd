@@ -42,6 +42,8 @@ var _door_angle := 90.0
 var _args := {}
 var menu: MainMenu
 var built := false        ## the world exists (after New Shift / Continue)
+var _focused := true      ## the game window has focus (Alt+Tab releases the mouse)
+var _verify := false
 
 
 func _exit_tree() -> void:
@@ -52,7 +54,12 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
 		_args[kv[0]] = kv[1] if kv.size() > 1 else ""
+	_verify = _args.has("smoke") or _args.has("shots")
 	GraphicsSettings.load_settings()
+	UserSettings.load_settings()
+	UserSettings.apply_audio()
+	if not _verify:
+		UserSettings.apply_display(get_window())
 	GraphicsSettings.apply(get_viewport(), null)
 	hud = Hud.new()
 	add_child(hud)
@@ -60,6 +67,7 @@ func _ready() -> void:
 	menu.name = "Menu"
 	add_child(menu)
 	menu.graphics_changed.connect(_graphics_changed)
+	menu.settings_changed.connect(_settings_changed)
 	if _args.has("preset") and String(_args.preset) in GraphicsSettings.PRESETS:
 		GraphicsSettings.preset = String(_args.preset)   # verification only; not stored
 		GraphicsSettings.apply(get_viewport(), null)
@@ -95,6 +103,44 @@ func _graphics_changed() -> void:
 		_apply_decor()
 
 
+## Settings page: display, audio, field of view (mouse settings are read live).
+func _settings_changed() -> void:
+	if not _verify:
+		UserSettings.apply_display(get_window())
+	UserSettings.apply_audio()
+	GraphicsSettings.apply(get_viewport(), env)
+	_apply_fov()
+
+
+func _apply_fov() -> void:
+	if player:
+		player.camera.fov = UserSettings.fov
+	if diver:
+		diver.camera.fov = UserSettings.fov + 2.0
+
+
+## The mouse is captured (hidden, unrestricted look) whenever the game is
+## played, and free whenever a menu, the manual or settings are open or the
+## window has lost focus (Alt+Tab); it is recaptured on return.
+func _update_mouse() -> void:
+	if _verify:
+		return
+	var want := built and _focused and not menu.is_open()
+	if want and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif not want and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_focused = false
+		if not _verify:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		_focused = true
+
+
 ## Decorative seabed instances and marine snow (never journal species).
 func _apply_decor() -> void:
 	var f := float(GraphicsSettings.value("decor"))
@@ -117,6 +163,7 @@ func _launch(site: int, fresh: bool) -> void:
 	else:
 		await op.continue_saved()
 	var sd := Scenario.get_data(site)
+	_apply_fov()
 	hud.transition("%s  ·  %s M\n%s  ·  %s" % [sd.name, DisplayPanel._thousands(sd.depth).split(".")[0], sd.get("area", ""), sd.get("area_jp", "")])
 
 
@@ -392,14 +439,15 @@ func _input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var rel := UserSettings.look(e.relative)
 		if op.mode == "rov":
-			rov.mouse_look(e.relative)
+			rov.mouse_look(rel)
 		elif op.mode == "dive":
-			diver.mouse_look(e.relative)
+			diver.mouse_look(rel)
 		elif camera_mode:
-			cam.mouse_look(e.relative)
+			cam.mouse_look(rel)
 		else:
-			player.mouse_look(e.relative)
+			player.mouse_look(rel)
 		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed and op.mode == "rov" and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		op.rov_wheel(e.button_index == MOUSE_BUTTON_WHEEL_UP)
@@ -530,6 +578,7 @@ func _toggle_camera() -> void:
 # --- per frame -----------------------------------------------------------------
 
 func _process(dt: float) -> void:
+	_update_mouse()
 	if not built:
 		return
 	_elapsed += dt
