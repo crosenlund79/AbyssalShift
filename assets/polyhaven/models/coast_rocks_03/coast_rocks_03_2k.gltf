@@ -1,0 +1,160 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v4.2.83",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "coast_rocks_03"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "coast_rocks_03",
+   "normalTexture": {
+    "index": 0
+   },
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 1
+    },
+    "metallicFactor": 0,
+    "metallicRoughnessTexture": {
+     "index": 2
+    }
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "Plane1.001",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 44891,
+   "max": [
+    11.477492332458496,
+    1.755003571510315,
+    13.35673713684082
+   ],
+   "min": [
+    -9.646661758422852,
+    -1.4408175945281982,
+    -14.91417121887207
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 44891,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 44891,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 244035,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 538692,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 538692,
+   "byteOffset": 538692,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 359128,
+   "byteOffset": 1077384,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 488070,
+   "byteOffset": 1436512,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 1924584,
+   "uri": "coast_rocks_03_2k.bin"
+  }
+ ],
+ "textures": [
+  {
+   "sampler": 0,
+   "source": 0
+  },
+  {
+   "sampler": 0,
+   "source": 1
+  },
+  {
+   "sampler": 0,
+   "source": 2
+  }
+ ],
+ "images": [
+  {
+   "mimeType": "image/jpeg",
+   "name": "coast_rocks_03_nor_gl",
+   "uri": "textures/coast_rocks_03_nor_gl_2k.jpg"
+  },
+  {
+   "mimeType": "image/jpeg",
+   "name": "coast_rocks_03_diff",
+   "uri": "textures/coast_rocks_03_diff_2k.jpg"
+  },
+  {
+   "mimeType": "image/jpeg",
+   "name": "coast_rocks_03_rough",
+   "uri": "textures/coast_rocks_03_arm_2k.jpg"
+  }
+ ],
+ "samplers": [
+  {
+   "magFilter": 9729,
+   "minFilter": 9987
+  }
+ ]
+}

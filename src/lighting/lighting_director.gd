@@ -190,6 +190,8 @@ func _apply() -> void:
 		if l.name == "WorkLamp" and not work_on:
 			v = 0.0
 		v *= lerpf(1.0, 0.3, sl)
+		if l.name == "WorkLamp" and station.work_lamp_mesh:
+			station.work_lamp_mesh.set_instance_shader_parameter("lamp_glow", v)
 		l.light_energy = float(_base[l]) * v
 		l.light_color = (_base_col[l] as Color).lerp(Color(1.0, 0.13, 0.07), sl)
 		l.visible = v > 0.005

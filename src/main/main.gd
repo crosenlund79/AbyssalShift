@@ -44,6 +44,10 @@ var menu: MainMenu
 var built := false        ## the world exists (after New Shift / Continue)
 
 
+func _exit_tree() -> void:
+	PropLibrary.clear()
+
+
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=", true, 1)
@@ -1594,6 +1598,10 @@ func _shots(dir: String) -> void:
 	hud.toggle_help()
 	await _wait(2.0)
 	var only: String = _args.get("only", "")
+	if only == "assets":
+		await _shots_assets(dir)
+		get_tree().quit()
+		return
 	if only == "" or only.begins_with("4") or only.begins_with("5"):
 		await _shots_op(dir, only)
 		if only != "":
@@ -1676,3 +1684,87 @@ func _shots(dir: String) -> void:
 			print("shot ", e[0], " ", key)
 		_toggle_camera()
 	get_tree().quit()
+
+
+## Poly Haven asset integration: before / after comparison tour
+## (--shots=DIR --only=assets). Fixed viewpoints inside the rig, then the
+## dome and the exterior at each site.
+func _shots_assets(dir: String) -> void:
+	var inside := [
+		["a01_control_and_viewport", Vector3(0.2, 0.05, 2.6), PI - 0.04, -0.08],
+		["a02_rov_pilot_station", Vector3(0.5, 0.05, 3.7), PI * 0.5 + 0.35, -0.3],
+		["a03_wet_lab", Vector3(0.65, 0.05, 2.75), 0.85, -0.22],
+		["a04_microscope_bench", Vector3(-0.2, 0.05, 1.35), PI * 0.5 + 0.45, -0.42],
+		["a05_living_bunk", Vector3(0.5, 0.05, -0.35), 0.6, -0.2],
+		["a06_galley_and_table", Vector3(-0.45, 0.05, -2.45), -2.35, -0.22],
+		["a07_engineering", Vector3(0.0, 0.05, -2.55), 0.05, -0.15],
+		["a08_switchboard_workbench", Vector3(-0.2, 0.05, -3.0), -0.75, -0.2],
+		["a09_wet_porch_rov", Vector3(2.12, 0.05, 1.25), -PI * 0.5 + 0.25, -0.3],
+		["a10_trunk_from_lab", Vector3(-0.45, 0.05, 1.55), -PI * 0.5, -0.06],
+		["a11_workbench", Vector3(-0.1, 0.05, -3.0), 0.98, -0.6],
+		["a12_overhead_services", Vector3(0.0, 0.05, 3.2), 0.0, 0.3],
+		["a13_porch_to_door", Vector3(4.4, 0.05, 1.3), PI * 0.5 - 0.2, -0.15],
+	]
+	var pick: PackedStringArray = String(_args.get("pick", "")).split(",", false)
+	var wanted := func(nm: String) -> bool:
+		if pick.is_empty():
+			return true
+		for p in pick:
+			if nm.begins_with(p):
+				return true
+		return false
+	for s in inside:
+		if not wanted.call(s[0]):
+			continue
+		player.stand()
+		player.place(Transform3D(Basis(Vector3.UP, s[2]), s[1]))
+		player.set_look(s[2], s[3])
+		await _wait(2.0)
+		displays.tick(1.0, player.camera.global_position, true)
+		await _frames(3)
+		get_viewport().get_texture().get_image().save_png(dir.path_join(s[0] + ".png"))
+		print("shot ", s[0])
+	var ext := [
+		["overview", Vector3(-8.0, 3.6, 13.0), Vector3(0.2, 0.4, 0.8)],
+		["seabed", Vector3(3.0, -0.6, 8.5), Vector3(7.0, -2.4, 22.0)],
+		["stern", Vector3(6.0, 3.2, -13.0), Vector3(0.0, 0.6, -3.5)],
+	]
+	for sc in [Scenario.SHELF, Scenario.DEEP, Scenario.ABYSSAL]:
+		var key: String = Scenario.get_data(sc).key
+		var any: bool = wanted.call("b_dome_" + key) or wanted.call("c_outcrop_" + key)
+		for e in ext:
+			any = any or wanted.call("c_%s_%s" % [e[0], key])
+		if not any:
+			continue
+		await set_scenario(sc)
+		await _wait(3.0)
+		if wanted.call("b_dome_" + key):
+			player.sit(station.seats[0].eye, station.seats[0].yaw)
+			player.set_look(player.look_angles().x + 0.5, 0.06)
+			await _wait(2.0)
+			get_viewport().get_texture().get_image().save_png(dir.path_join("b_dome_%s.png" % key))
+			print("shot dome ", key)
+			player.stand()
+		_toggle_camera()
+		for e in ext:
+			if not wanted.call("c_%s_%s" % [e[0], key]):
+				continue
+			cam.place(e[1], e[2])
+			await _wait(2.0)
+			get_viewport().get_texture().get_image().save_png(dir.path_join("c_%s_%s.png" % [e[0], key]))
+			print("shot ", e[0], " ", key)
+		if wanted.call("c_outcrop_" + key) and Seabed.OUTCROPS.has(sc):
+			# the scanned outcrop, seen from the rig's side
+			var o: Vector3 = Seabed.OUTCROPS[sc][0]
+			var p := o + (-o).normalized() * (14.0 * float(Seabed.OUTCROPS[sc][2]) + 8.0)
+			p.y = seabed.height(p.x, p.z) + 4.5
+			cam.place(p, o + Vector3(0, seabed.height(o.x, o.z) + 1.0, 0))
+			cam.lamp.visible = sc != Scenario.SHELF      # beyond daylight: the camera lamp
+			var reach := cam.lamp.spot_range
+			cam.lamp.spot_range = 40.0
+			await _wait(2.0)
+			get_viewport().get_texture().get_image().save_png(dir.path_join("c_outcrop_%s.png" % key))
+			cam.lamp.visible = false
+			cam.lamp.spot_range = reach
+			print("shot outcrop ", key)
+		_toggle_camera()

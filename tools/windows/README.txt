@@ -1,5 +1,5 @@
-Abyssal Shift - Operation 002 "A Purpose Beneath"
-=================================================
+Abyssal Shift - Operation 002 "A Purpose Beneath" + Poly Haven assets
+======================================================================
 
 Portable Windows x64 build: extract the folder anywhere and run
 AbyssalShift.exe. No installation needed. Click into the window to
@@ -59,3 +59,6 @@ rebuilding, e.g. custom/audio/foley/step.ogg or step_1.ogg ... step_12.ogg
 menu picture. Restart the game to apply.
 
 Source commit {COMMIT}
+
+Art credits: models and textures from Poly Haven (polyhaven.com), CC0
+public domain. List: assets/polyhaven/CATALOGUE.md in the source.
