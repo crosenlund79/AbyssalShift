@@ -34,6 +34,7 @@ var _manual: Control
 var _tabs: TabContainer
 var _settings: Control
 var _settings_grid: GridContainer
+var _settings_scroll: ScrollContainer
 var _has_save := false
 var _save_info := ""
 
@@ -122,6 +123,7 @@ func _build_manual() -> void:
 		rt.add_theme_font_size_override("bold_font_size", 17)
 		rt.add_theme_constant_override("line_separation", 3)
 		rt.text = t[1]
+		rt.focus_mode = Control.FOCUS_ALL
 		_tabs.add_child(rt)
 	schematic = RigSchematic.new()
 	schematic.name = "Rig schematic"
@@ -184,6 +186,7 @@ func open_main(has_save: bool, save_info := "") -> void:
 	_button("Settings", open_settings)
 	_button("Quit", func() -> void: quit_game.emit())
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_focus_first.call_deferred()
 
 
 ## The world is being built: the backdrop stays, the buttons go.
@@ -208,6 +211,7 @@ func open_pause() -> void:
 	_button("Save and return to main menu", func() -> void: save_and_menu.emit())
 	_button("Quit (progress is saved)", func() -> void: quit_game.emit())
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_focus_first.call_deferred()
 
 
 func close() -> void:
@@ -239,7 +243,12 @@ func _build_settings() -> void:
 	_settings_grid.columns = 2
 	_settings_grid.add_theme_constant_override("h_separation", 24)
 	_settings_grid.add_theme_constant_override("v_separation", 8)
-	v.add_child(_settings_grid)
+	_settings_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_settings_scroll = ScrollContainer.new()
+	_settings_scroll.follow_focus = true   # keyboard navigation scrolls the list
+	_settings_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_settings_scroll.add_child(_settings_grid)
+	v.add_child(_settings_scroll)
 	var back := Button.new()
 	back.text = "Back  (Esc)"
 	back.custom_minimum_size = Vector2(0, 40)
@@ -333,6 +342,12 @@ func open_settings() -> void:
 	_row("Invert Y axis", _check(UserSettings.invert_y, func(p: bool) -> void:
 		UserSettings.invert_y = p
 		_changed()))
+	_row("Keyboard-only test mode", _check(UserSettings.keyboard_mode, func(p: bool) -> void:
+		UserSettings.keyboard_mode = p
+		_changed()))
+	_row("Keyboard look speed", _slider(20, 360, 5, UserSettings.key_look_speed, "%d°/s", func(x: float) -> void:
+		UserSettings.key_look_speed = x
+		_changed()))
 	for k in [["master", "Master volume"], ["effects", "Effects volume"], ["ambient", "Ambient volume"], ["voice", "Voice volume"], ["music", "Music volume"]]:
 		var key: String = k[0]
 		_row(k[1], _slider(0, 100, 1, UserSettings.volume[key] * 100.0, "%d %%", func(x: float) -> void:
@@ -341,10 +356,19 @@ func open_settings() -> void:
 	_row("Subtitles", _check(UserSettings.subtitles, func(p: bool) -> void:
 		UserSettings.subtitles = p
 		_changed()))
+	_settings_scroll.custom_minimum_size = Vector2(716, clampf(_root.get_viewport_rect().size.y - 240.0, 260.0, 660.0))
 	visible = true
 	_col.visible = false
 	_settings.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_focus_settings.call_deferred()
+
+
+func _focus_settings() -> void:
+	for c in _settings_grid.get_children():
+		if c is OptionButton and not c.is_queued_for_deletion():
+			(c as OptionButton).grab_focus()
+			return
 
 
 func settings_open() -> bool:
@@ -354,12 +378,44 @@ func settings_open() -> bool:
 func close_settings() -> void:
 	_settings.visible = false
 	_col.visible = true
+	_focus_first.call_deferred()
 
 
-## Esc leaves the settings page (before the game sees the key).
+## Keyboard: the first live button of the current list takes focus, so
+## Tab / Shift+Tab / arrows move and Enter activates without a mouse.
+func _focus_first() -> void:
+	for b in _box.get_children():
+		if b is Button and not (b as Button).disabled and not b.is_queued_for_deletion():
+			(b as Button).grab_focus()
+			return
+
+
+func _focus_page() -> void:
+	var page := _tabs.get_current_tab_control()
+	if page:
+		page.focus_mode = Control.FOCUS_ALL
+		page.grab_focus()
+
+
+## Esc goes back (settings, manual, site choice); Q / E page the manual.
+## Handled here, before the game sees the key.
 func _input(e: InputEvent) -> void:
-	if settings_open() and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_ESCAPE:
-		close_settings()
+	if not visible or not (e is InputEventKey and e.pressed and not e.echo):
+		return
+	var k: int = e.physical_keycode
+	if settings_open():
+		if k == KEY_ESCAPE:
+			close_settings()
+			get_viewport().set_input_as_handled()
+	elif manual_open():
+		if k == KEY_ESCAPE:
+			close_manual()
+			get_viewport().set_input_as_handled()
+		elif k == KEY_Q or k == KEY_E:
+			manual_page(-1 if k == KEY_Q else 1)
+			get_viewport().set_input_as_handled()
+	elif mode == "main" and k == KEY_ESCAPE and _col.visible:
+		open_main(_has_save, _save_info)
 		get_viewport().set_input_as_handled()
 
 
@@ -372,6 +428,7 @@ func _choose_site() -> void:
 		_button(label, _confirm_site.bind(site))
 		_box.get_child(_box.get_child_count() - 1).custom_minimum_size.x = 560
 	_button("Back", open_main.bind(_has_save, _save_info))
+	_focus_first.call_deferred()
 
 
 func _confirm_site(site: int) -> void:
@@ -382,6 +439,7 @@ func _confirm_site(site: int) -> void:
 	_note.text = "Starting a new shift overwrites the saved shift: equipment, time, journal and deliveries. Journal photos are discarded."
 	_button("Overwrite and start the new shift", func() -> void: new_shift.emit(site))
 	_button("Back", open_main.bind(_has_save, _save_info))
+	_focus_first.call_deferred()
 
 
 func open_manual(tab := -1) -> void:
@@ -393,13 +451,16 @@ func open_manual(tab := -1) -> void:
 	if page is RichTextLabel:
 		(page as RichTextLabel).scroll_to_line(0)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_focus_page.call_deferred()
 
 
 func close_manual() -> void:
 	_manual.visible = false
+	if mode != "manual":
+		_focus_first.call_deferred()
 	if mode == "manual":
 		visible = false
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		UserSettings.capture_mouse()
 
 
 func manual_open() -> bool:
@@ -409,6 +470,7 @@ func manual_open() -> bool:
 ## page through the manual's tabs (-1 / +1)
 func manual_page(step: int) -> void:
 	_tabs.current_tab = wrapi(_tabs.current_tab + step, 0, _tabs.get_tab_count())
+	_focus_page()
 
 
 func schematic_tab() -> int:

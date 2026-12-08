@@ -169,7 +169,7 @@ func _enter_site() -> void:
 		main.geology.set_taken({})
 	running = true
 	_autosave_t = 0.0
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	UserSettings.capture_mouse()
 	_update_readouts()
 
 
@@ -185,7 +185,7 @@ func pause() -> void:
 func resume() -> void:
 	menu.close()
 	running = true
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	UserSettings.capture_mouse()
 
 
 func save() -> bool:

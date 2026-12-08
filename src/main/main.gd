@@ -44,6 +44,7 @@ var menu: MainMenu
 var built := false        ## the world exists (after New Shift / Continue)
 var _focused := true      ## the game window has focus (Alt+Tab releases the mouse)
 var _verify := false
+var _klook := Vector2.ZERO   ## keyboard-only test mode: smoothed arrow-key look
 
 
 func _exit_tree() -> void:
@@ -123,9 +124,12 @@ func _apply_fov() -> void:
 ## played, and free whenever a menu, the manual or settings are open or the
 ## window has lost focus (Alt+Tab); it is recaptured on return.
 func _update_mouse() -> void:
+	var want := built and _focused and not menu.is_open()
+	UserSettings.play_input = want and UserSettings.keyboard_mode and not _verify
 	if _verify:
 		return
-	var want := built and _focused and not menu.is_open()
+	if UserSettings.keyboard_mode:
+		want = false   # keyboard-only test mode: never capture the mouse
 	if want and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif not want and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -434,24 +438,45 @@ func _camera_feed() -> void:
 func _input(e: InputEvent) -> void:
 	if not built or menu.is_open():
 		return   # the menus use the mouse
-	if e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	if e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not UserSettings.keyboard_mode:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var rel := UserSettings.look(e.relative)
-		if op.mode == "rov":
-			rov.mouse_look(rel)
-		elif op.mode == "dive":
-			diver.mouse_look(rel)
-		elif camera_mode:
-			cam.mouse_look(rel)
-		else:
-			player.mouse_look(rel)
+		_look(UserSettings.look(e.relative))
 		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed and op.mode == "rov" and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		op.rov_wheel(e.button_index == MOUSE_BUTTON_WHEEL_UP)
 		get_viewport().set_input_as_handled()
+
+
+## Mouse (or arrow-key) look to whichever view is active.
+func _look(rel: Vector2) -> void:
+	if op.mode == "rov":
+		rov.mouse_look(rel)
+	elif op.mode == "dive":
+		diver.mouse_look(rel)
+	elif camera_mode:
+		cam.mouse_look(rel)
+	else:
+		player.mouse_look(rel)
+
+
+## Keyboard-only test mode: held arrow keys turn the view smoothly (ramping
+## in and out); not while a panel that uses the arrows is open.
+func _key_look(dt: float) -> void:
+	var t := Vector2.ZERO
+	if UserSettings.keyboard_mode and UserSettings.play_input and op.mode != "cine" and not op.panel.is_open():
+		t = Vector2(
+			float(Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_LEFT)),
+			float(Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_UP)))
+	_klook = _klook.move_toward(t, dt * 6.0)
+	if _klook == Vector2.ZERO:
+		return
+	var rel := _klook * deg_to_rad(UserSettings.key_look_speed) * dt / Player.SENS
+	if UserSettings.invert_y:
+		rel.y = -rel.y
+	_look(rel)
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -581,6 +606,7 @@ func _process(dt: float) -> void:
 	_update_mouse()
 	if not built:
 		return
+	_key_look(dt)
 	_elapsed += dt
 	op.tick(dt)
 	var view: Camera3D = op.view_camera()

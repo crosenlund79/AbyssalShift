@@ -19,6 +19,13 @@ static var fov := BASE_FOV
 static var sensitivity := 1.0      ## multiplier on each view's own mouse rate
 static var invert_y := false
 static var subtitles := true
+## Keyboard-only test mode (development / playtesting, e.g. Shadow PC in a
+## browser): arrow keys look, the mouse is never captured or needed.
+static var keyboard_mode := false
+static var key_look_speed := 110.0  ## degrees per second at full arrow-key deflection
+## set by Main each frame: gameplay input is live without mouse capture
+## (keyboard mode, game window focused, no menu open)
+static var play_input := false
 static var volume := {"master": 1.0, "effects": 1.0, "ambient": 1.0, "voice": 1.0, "music": 1.0}
 static var _loaded := false
 
@@ -41,6 +48,8 @@ static func load_settings() -> void:
 	fov = clampf(float(cf.get_value("display", "fov", fov)), 55.0, 110.0)
 	sensitivity = clampf(float(cf.get_value("controls", "sensitivity", sensitivity)), 0.1, 4.0)
 	invert_y = bool(cf.get_value("controls", "invert_y", invert_y))
+	keyboard_mode = bool(cf.get_value("controls", "keyboard_mode", keyboard_mode))
+	key_look_speed = clampf(float(cf.get_value("controls", "key_look_speed", key_look_speed)), 20.0, 360.0)
 	subtitles = bool(cf.get_value("interface", "subtitles", subtitles))
 	for k in volume:
 		volume[k] = clampf(float(cf.get_value("audio", k, volume[k])), 0.0, 1.0)
@@ -55,6 +64,8 @@ static func save_settings() -> void:
 	cf.set_value("display", "fov", fov)
 	cf.set_value("controls", "sensitivity", sensitivity)
 	cf.set_value("controls", "invert_y", invert_y)
+	cf.set_value("controls", "keyboard_mode", keyboard_mode)
+	cf.set_value("controls", "key_look_speed", key_look_speed)
 	cf.set_value("interface", "subtitles", subtitles)
 	for k in volume:
 		cf.set_value("audio", k, volume[k])
@@ -134,3 +145,15 @@ static func apply_audio() -> void:
 ## Mouse motion as the views should read it: sensitivity and Y inversion.
 static func look(rel: Vector2) -> Vector2:
 	return Vector2(rel.x, -rel.y if invert_y else rel.y) * sensitivity
+
+
+## Movement keys are live: the mouse is captured (standard), or the
+## keyboard-only test mode is active and nothing else has the keyboard.
+static func input_active() -> bool:
+	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or play_input
+
+
+## Capture the mouse for gameplay, except in the keyboard-only test mode.
+static func capture_mouse() -> void:
+	if not keyboard_mode:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

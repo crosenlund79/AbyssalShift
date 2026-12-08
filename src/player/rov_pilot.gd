@@ -350,7 +350,7 @@ func _deploy(at: Vector3, yaw: float) -> void:
 
 func _drive(dt: float) -> void:
 	var mv := Vector3.ZERO
-	if piloting and input_enabled and not failed and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if piloting and input_enabled and not failed and UserSettings.input_active():
 		var k := func(key: Key) -> float: return 1.0 if Input.is_physical_key_pressed(key) else 0.0
 		mv = Vector3(k.call(KEY_D) - k.call(KEY_A), k.call(KEY_SPACE) - k.call(KEY_CTRL), k.call(KEY_S) - k.call(KEY_W))
 	var spd := speed * (1.8 if Input.is_physical_key_pressed(KEY_SHIFT) else 1.0)

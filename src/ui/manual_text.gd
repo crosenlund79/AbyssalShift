@@ -31,6 +31,11 @@ Logistics panel (wet porch): [L] load everything aboard  ·  [D] dispatch the tr
 
 [b]DIVING[/b]
 WASD swim where you look  ·  Space / Ctrl up and down  ·  Shift faster  ·  F suit lamp  ·  G take a sample at a marked stake  ·  Q document  ·  E at the hatch to lock in
+
+[b]KEYBOARD-ONLY TEST MODE[/b] (Settings; for playtesting without a reliable mouse)
+Arrow keys look / steer the ROV and tilt its camera (hold for smooth turning; speed in Settings)  ·  every other key as above; the mouse is never captured
+While the journal or comms console is open the arrow keys select, as before  ·  + / - zoom the ROV camera
+Menus and settings: Tab / Shift+Tab or the arrow keys move, Enter or Space activates, Left / Right adjust a slider, Esc goes back or pauses  ·  Manual: Q / E change page, Up / Down scroll
 """],
 	["Shift & sites", """[b]THE SHIFT[/b]
 Shift time runs ten times faster than real time (one real minute is ten minutes on board). Clocks on board and topside keep Japan Standard Time (JST). Servicing and installing parts take time: the shift skips ahead while you work. The shift is saved automatically every minute and whenever you service, order or install; Continue in the main menu resumes it. A new shift overwrites the saved one.

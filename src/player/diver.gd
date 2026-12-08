@@ -115,7 +115,7 @@ func tick(dt: float) -> void:
 		return
 	_t += dt
 	var mv := Vector3.ZERO
-	if input_enabled and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	if input_enabled and UserSettings.input_active():
 		var k := func(key: Key) -> float: return 1.0 if Input.is_physical_key_pressed(key) else 0.0
 		mv = Vector3(k.call(KEY_D) - k.call(KEY_A), k.call(KEY_SPACE) - k.call(KEY_CTRL), k.call(KEY_S) - k.call(KEY_W))
 	var spd := speed * (1.7 if Input.is_physical_key_pressed(KEY_SHIFT) else 1.0)

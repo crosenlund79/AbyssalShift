@@ -108,7 +108,7 @@ func _physics_process(dt: float) -> void:
 	if seated:
 		return
 	var input := Vector2.ZERO
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not frozen:
+	if UserSettings.input_active() and not frozen:
 		input = Vector2(
 			float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
 			float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
