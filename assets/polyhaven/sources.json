@@ -1,10 +1,93 @@
 {
+ "Drill_01": {
+  "authors": {
+   "Fernando Quinn": "All"
+  },
+  "name": "Drill 01",
+  "res": "1k",
+  "type": "model"
+ },
+ "adjustable_wrench": {
+  "authors": {
+   "Mateusz Sadek": "All"
+  },
+  "name": "Adjustable Wrench",
+  "res": "1k",
+  "type": "model"
+ },
+ "aerial_beach_01": {
+  "authors": {
+   "Rob Tuytel": "All"
+  },
+  "name": "Aerial Beach 01",
+  "res": "2k",
+  "type": "material"
+ },
+ "alarm_clock_01": {
+  "authors": {
+   "James Ray Cock": "Modeling & Texturing",
+   "Yann Kervran": "Rigging"
+  },
+  "name": "Alarm Clock 01",
+  "res": "1k",
+  "type": "model"
+ },
+ "bench_vice_01": {
+  "authors": {
+   "Antanas Kep": "Modeling & Texturing",
+   "Yann Kervran": "Rigging"
+  },
+  "name": "Bench Vice 01",
+  "res": "1k",
+  "type": "model"
+ },
  "binder_notebook": {
   "authors": {
    "DaDrood": "All"
   },
   "name": "Binder Notebook",
   "res": "1k",
+  "type": "model"
+ },
+ "blue_metal_plate": {
+  "authors": {
+   "Rob Tuytel": "All"
+  },
+  "name": "Blue Metal Plate",
+  "res": "2k",
+  "type": "material"
+ },
+ "boulder_01": {
+  "authors": {
+   "Rico Cilliers": "All"
+  },
+  "name": "Boulder 01",
+  "res": "2k",
+  "type": "model"
+ },
+ "circuit_board": {
+  "authors": {
+   "Benny Weimer": "All"
+  },
+  "name": "Circuit Board",
+  "res": "1k",
+  "type": "model"
+ },
+ "clipboard": {
+  "authors": {
+   "ProgrammerOnCoffee": "All"
+  },
+  "name": "Clipboard",
+  "res": "1k",
+  "type": "model"
+ },
+ "coast_rocks_02": {
+  "authors": {
+   "Rico Cilliers": "cleanup",
+   "Rob Tuytel": "Photography, processing"
+  },
+  "name": "Coast Rocks 02",
+  "res": "2k",
   "type": "model"
  },
  "coast_rocks_03": {
@@ -16,11 +99,43 @@
   "res": "2k",
   "type": "model"
  },
+ "coast_sand_01": {
+  "authors": {
+   "Rob Tuytel": "All"
+  },
+  "name": "Coast Sand 01",
+  "res": "2k",
+  "type": "material"
+ },
  "coral_gravel": {
   "authors": {
    "Rob Tuytel": "All"
   },
   "name": "Coral Gravel",
+  "res": "2k",
+  "type": "material"
+ },
+ "dark_rock": {
+  "authors": {
+   "Amal Kumar": "All"
+  },
+  "name": "Dark Rock",
+  "res": "2k",
+  "type": "material"
+ },
+ "dark_rock_02": {
+  "authors": {
+   "Amal Kumar": "All"
+  },
+  "name": "Dark Rock 02",
+  "res": "2k",
+  "type": "material"
+ },
+ "dashed_anti_skid_tiles": {
+  "authors": {
+   "Amal Kumar": "All"
+  },
+  "name": "Dashed Anti Skid Tiles",
   "res": "2k",
   "type": "material"
  },
@@ -33,6 +148,22 @@
   "res": "1k",
   "type": "model"
  },
+ "dry_riverbed_rock": {
+  "authors": {
+   "Amal Kumar": "All"
+  },
+  "name": "Dry Riverbed Rock",
+  "res": "2k",
+  "type": "material"
+ },
+ "fabric_leather_02": {
+  "authors": {
+   "Rob Tuytel": "All"
+  },
+  "name": "Fabric Leather 02",
+  "res": "1k",
+  "type": "material"
+ },
  "fire_alarm": {
   "authors": {
    "Slinc": "All"
@@ -40,6 +171,14 @@
   "name": "Fire Alarm",
   "res": "1k",
   "type": "model"
+ },
+ "garage_floor": {
+  "authors": {
+   "Jenelle van Heerden": "All"
+  },
+  "name": "Garage Floor",
+  "res": "1k",
+  "type": "material"
  },
  "gray_rocks": {
   "authors": {
@@ -49,11 +188,43 @@
   "res": "2k",
   "type": "material"
  },
+ "ground_grey": {
+  "authors": {
+   "Rob Tuytel": "All"
+  },
+  "name": "Ground Grey",
+  "res": "2k",
+  "type": "material"
+ },
+ "industrial_caged_sconce": {
+  "authors": {
+   "Ulan Cabanilla": "All"
+  },
+  "name": "Industrial Caged Sconce",
+  "res": "1k",
+  "type": "model"
+ },
  "industrial_microscope": {
   "authors": {
    "Lukas Walzer": "All"
   },
   "name": "Industrial Microscope",
+  "res": "1k",
+  "type": "model"
+ },
+ "industrial_pastic_container": {
+  "authors": {
+   "Galo Benivegna": "All"
+  },
+  "name": "Industrial Plastic Container",
+  "res": "1k",
+  "type": "model"
+ },
+ "industrial_wall_lamp": {
+  "authors": {
+   "Kuutti Siitonen": "All"
+  },
+  "name": "Industrial Wall Lamp",
   "res": "1k",
   "type": "model"
  },
@@ -73,6 +244,70 @@
   "res": "1k",
   "type": "model"
  },
+ "lambis_shell": {
+  "authors": {
+   "Kuutti Siitonen": "All"
+  },
+  "name": "Lambis Shell",
+  "res": "1k",
+  "type": "model"
+ },
+ "life_jacket": {
+  "authors": {
+   "PierreB3D": "All"
+  },
+  "name": "Life Jacket",
+  "res": "1k",
+  "type": "model"
+ },
+ "lightbulb_led": {
+  "authors": {
+   "Josh Dean": "All"
+  },
+  "name": "Lightbulb Led",
+  "res": "1k",
+  "type": "model"
+ },
+ "long_life_food": {
+  "authors": {
+   "Mia Pecina Zorko": "All"
+  },
+  "name": "Long Life Food",
+  "res": "1k",
+  "type": "model"
+ },
+ "low_tide_rocks": {
+  "authors": {
+   "Dimitrios Savva": "All"
+  },
+  "name": "Low Tide Rocks",
+  "res": "2k",
+  "type": "material"
+ },
+ "magnifying_glass_01": {
+  "authors": {
+   "Nazar Borodavka": "All"
+  },
+  "name": "Magnifying Glass 01",
+  "res": "1k",
+  "type": "model"
+ },
+ "measuring_tape_01": {
+  "authors": {
+   "Kuutti Siitonen": "All"
+  },
+  "name": "Measuring Tape 01",
+  "res": "1k",
+  "type": "model"
+ },
+ "medical_box": {
+  "authors": {
+   "Ulan Cabanilla": "All"
+  },
+  "name": "Medical Box",
+  "res": "1k",
+  "type": "model"
+ },
  "metal_office_desk": {
   "authors": {
    "Ulan Cabanilla": "All"
@@ -89,11 +324,27 @@
   "res": "2k",
   "type": "material"
  },
+ "metal_plate_02": {
+  "authors": {
+   "Rob Tuytel": "All"
+  },
+  "name": "Metal Plate 02",
+  "res": "2k",
+  "type": "material"
+ },
  "metal_toolbox": {
   "authors": {
    "Mateusz Sadek": "All"
   },
   "name": "Metal Toolbox",
+  "res": "1k",
+  "type": "model"
+ },
+ "modified_thermos": {
+  "authors": {
+   "Alex Weber": "All"
+  },
+  "name": "Modified Thermos",
   "res": "1k",
   "type": "model"
  },
@@ -137,6 +388,109 @@
   "res": "2k",
   "type": "model"
  },
+ "moon_rock_01": {
+  "authors": {
+   "Dario Barresi": "Processing",
+   "Greg Zaal": "Photography",
+   "Jenelle van Heerden": "Processing",
+   "Rico Cilliers": "Photography"
+  },
+  "name": "Moon Rock 01",
+  "res": "2k",
+  "type": "model"
+ },
+ "moon_rock_03": {
+  "authors": {
+   "Greg Zaal": "Photography",
+   "Jenelle van Heerden": "Processing",
+   "Rico Cilliers": "Photography"
+  },
+  "name": "Moon Rock 03",
+  "res": "2k",
+  "type": "model"
+ },
+ "moon_rock_05": {
+  "authors": {
+   "Greg Zaal": "Photography",
+   "Jenelle van Heerden": "Processing",
+   "Rico Cilliers": "Photography"
+  },
+  "name": "Moon Rock 05",
+  "res": "2k",
+  "type": "model"
+ },
+ "mounted_fluorescent_lights": {
+  "authors": {
+   "Ulan Cabanilla": "All"
+  },
+  "name": "Mounted Fluorescent Lights",
+  "res": "1k",
+  "type": "model"
+ },
+ "namaqualand_boulder_04": {
+  "authors": {
+   "Jenelle van Heerden": "All"
+  },
+  "name": "Namaqualand Boulder 04",
+  "res": "2k",
+  "type": "model"
+ },
+ "office_notepads": {
+  "authors": {
+   "Ulan Cabanilla": "All"
+  },
+  "name": "Office Notepads",
+  "res": "1k",
+  "type": "model"
+ },
+ "pastic_torch_6v": {
+  "authors": {
+   "James Cocks": "All"
+  },
+  "name": "Plastic Torch 6V",
+  "res": "1k",
+  "type": "model"
+ },
+ "pipe_wrench": {
+  "authors": {
+   "Will Evarts": "All"
+  },
+  "name": "Pipe Wrench",
+  "res": "1k",
+  "type": "model"
+ },
+ "plastic_crate_03": {
+  "authors": {
+   "Pacific Penguin": "All"
+  },
+  "name": "Plastic Crate 03",
+  "res": "1k",
+  "type": "model"
+ },
+ "pliers": {
+  "authors": {
+   "PierreB3D": "All"
+  },
+  "name": "Pliers",
+  "res": "1k",
+  "type": "model"
+ },
+ "potted_plant_01": {
+  "authors": {
+   "Rico Cilliers": "All"
+  },
+  "name": "Potted Plant 01",
+  "res": "1k",
+  "type": "model"
+ },
+ "potted_plant_02": {
+  "authors": {
+   "Rico Cilliers": "All"
+  },
+  "name": "Potted Plant 02",
+  "res": "1k",
+  "type": "model"
+ },
  "potted_plant_04": {
   "authors": {
    "James Ray Cock": "All"
@@ -154,12 +508,61 @@
   "res": "1k",
   "type": "model"
  },
+ "retro_multimeter": {
+  "authors": {
+   "elli moeller": "All"
+  },
+  "name": "Retro Multimeter",
+  "res": "1k",
+  "type": "model"
+ },
+ "rock_07": {
+  "authors": {
+   "Jenelle van Heerden": "All"
+  },
+  "name": "Rock 07",
+  "res": "2k",
+  "type": "model"
+ },
+ "rock_09": {
+  "authors": {
+   "Jenelle van Heerden": "All"
+  },
+  "name": "Rock 09",
+  "res": "2k",
+  "type": "model"
+ },
+ "rock_face_01": {
+  "authors": {
+   "Dario Barresi": "All"
+  },
+  "name": "Rock Face 01",
+  "res": "2k",
+  "type": "model"
+ },
+ "rock_face_02": {
+  "authors": {
+   "Dario Barresi": "All",
+   "Rico Cilliers": "processing"
+  },
+  "name": "Rock Face 02",
+  "res": "2k",
+  "type": "model"
+ },
  "rock_face_03": {
   "authors": {
    "Dario Barresi": "Photography",
    "Rico Cilliers": "Processing"
   },
   "name": "Rock Face 03",
+  "res": "2k",
+  "type": "material"
+ },
+ "rock_face_04": {
+  "authors": {
+   "Dimitrios Savva": "All"
+  },
+  "name": "Rock Face 04",
   "res": "2k",
   "type": "material"
  },
@@ -171,6 +574,22 @@
   "res": "2k",
   "type": "material"
  },
+ "round_spectacles": {
+  "authors": {
+   "Sean Buckley": "All"
+  },
+  "name": "Round Spectacles",
+  "res": "1k",
+  "type": "model"
+ },
+ "rubber_boots": {
+  "authors": {
+   "L": "All"
+  },
+  "name": "Rubber Boots",
+  "res": "1k",
+  "type": "model"
+ },
  "rubber_tiles": {
   "authors": {
    "Amal Kumar": "All"
@@ -179,11 +598,27 @@
   "res": "2k",
   "type": "material"
  },
+ "rubberized_track": {
+  "authors": {
+   "Charlotte Baglioni": "All"
+  },
+  "name": "Rubberized Track",
+  "res": "1k",
+  "type": "material"
+ },
  "rusty_metal_02": {
   "authors": {
    "Rob Tuytel": "All"
   },
   "name": "Rusty Metal 02",
+  "res": "2k",
+  "type": "material"
+ },
+ "rusty_metal_03": {
+  "authors": {
+   "Amal Kumar": "All"
+  },
+  "name": "Rusty Metal 03",
   "res": "2k",
   "type": "material"
  },
@@ -211,12 +646,86 @@
   "res": "2k",
   "type": "material"
  },
+ "sand_rocks_small_01": {
+  "authors": {
+   "Rico Cilliers": "cleanup",
+   "Rob Tuytel": "Photography, processing"
+  },
+  "name": "Sand Rocks Small 01",
+  "res": "2k",
+  "type": "model"
+ },
+ "screwdrivers_02": {
+  "authors": {
+   "BKS": "All"
+  },
+  "name": "Screwdrivers 02",
+  "res": "1k",
+  "type": "model"
+ },
+ "seaside_rock": {
+  "authors": {
+   "Dimitrios Savva": "All"
+  },
+  "name": "Seaside Rock",
+  "res": "2k",
+  "type": "material"
+ },
+ "small_oil_can_01": {
+  "authors": {
+   "Raven van de Werken": "All"
+  },
+  "name": "Small Oil Can 01",
+  "res": "1k",
+  "type": "model"
+ },
+ "stationery_supplies": {
+  "authors": {
+   "Mateusz Sadek": "All"
+  },
+  "name": "Stationery Supplies",
+  "res": "1k",
+  "type": "model"
+ },
+ "stone_01": {
+  "authors": {
+   "Dario Barresi": "Photography",
+   "Rico Cilliers": "photography, processing"
+  },
+  "name": "Stone 01",
+  "res": "1k",
+  "type": "model"
+ },
+ "throw_pillows_01": {
+  "authors": {
+   "Serhii Khromov": "All"
+  },
+  "name": "Throw Pillows 01",
+  "res": "1k",
+  "type": "model"
+ },
  "tool_cart": {
   "authors": {
    "Savva Zakharov": "All"
   },
   "name": "Tool Cart",
   "res": "2k",
+  "type": "model"
+ },
+ "utility_box_01": {
+  "authors": {
+   "James Ray Cock": "All"
+  },
+  "name": "Utility Box 01",
+  "res": "1k",
+  "type": "model"
+ },
+ "wicker_basket_02": {
+  "authors": {
+   "Kuutti Siitonen": "All"
+  },
+  "name": "Wicker Basket 02",
+  "res": "1k",
   "type": "model"
  },
  "worn_metal_rack": {

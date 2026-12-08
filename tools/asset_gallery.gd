@@ -5,19 +5,20 @@ extends SceneTree
 ## Development tool (tools/ is not exported). Needs a window (not --headless):
 ##   godot --path . -s tools/asset_gallery.gd -- --out=<dir> [--info]
 
-const MODELS := ["modular_industrial_pipes_01", "modular_pipes", "modular_electric_cables",
-	"modular_airduct_rectangular_01", "modular_airduct_circular_01", "power_box_01",
-	"industrial_microscope", "metal_toolbox", "tool_cart", "worn_metal_rack",
-	"korean_fire_extinguisher_01", "fire_alarm", "industrial_wall_sconce", "desk_lamp_arm_01",
-	"potted_plant_04", "binder_notebook", "metal_office_desk", "coast_rocks_03"]
-const MATERIALS := ["metal_plate", "rubber_tiles", "rusty_metal_sheet", "rusty_metal_02",
-	"rusty_metal_06", "rusty_metal_grid", "coral_gravel", "rock_ground", "rock_face_03", "gray_rocks"]
+## Every asset in the library manifest (assets/polyhaven/sources.json).
+var MODELS: Array = []
+var MATERIALS: Array = []
 
 var _out := ""
 var _info := false
 
 
 func _initialize() -> void:
+	var src = JSON.parse_string(FileAccess.get_file_as_string("res://assets/polyhaven/sources.json"))
+	var ids: Array = src.keys()
+	ids.sort()
+	for id in ids:
+		(MODELS if src[id].type == "model" else MATERIALS).append(id)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			_out = a.trim_prefix("--out=")

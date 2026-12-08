@@ -1,0 +1,120 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v4.2.83",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "boulder_01"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "boulder_01",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "rock_PROXY_5m.002",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 65852,
+   "max": [
+    0.5239759087562561,
+    0.9320645332336426,
+    0.8814364671707153
+   ],
+   "min": [
+    -0.7512483596801758,
+    -0.07368797063827515,
+    -0.9484404921531677
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 65852,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 65852,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5125,
+   "count": 99183,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 790224,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 790224,
+   "byteOffset": 790224,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 526816,
+   "byteOffset": 1580448,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 396732,
+   "byteOffset": 2107264,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 2503996,
+   "uri": "boulder_01_2k.bin"
+  }
+ ]
+}

@@ -48,6 +48,57 @@ MODELS = {
     "binder_notebook": "1k",
     "metal_office_desk": "2k",
     "coast_rocks_03": "2k",
+    # --- consolidated baseline (2026-12-08): remaining commissioned assets
+    # exterior geology (scans; the large ones are decimated, see PROCESSED)
+    "coast_rocks_02": "2k",
+    "rock_face_01": "2k",
+    "rock_face_02": "2k",
+    "sand_rocks_small_01": "2k",
+    "boulder_01": "2k",
+    "rock_07": "2k",
+    "rock_09": "2k",
+    "moon_rock_01": "2k",
+    "moon_rock_03": "2k",
+    "moon_rock_05": "2k",
+    "namaqualand_boulder_04": "2k",
+    "stone_01": "1k",
+    "lambis_shell": "1k",
+    # engineering, electrical, lighting, tools
+    "utility_box_01": "1k",
+    "retro_multimeter": "1k",
+    "bench_vice_01": "1k",
+    "adjustable_wrench": "1k",
+    "pipe_wrench": "1k",
+    "pliers": "1k",
+    "screwdrivers_02": "1k",
+    "measuring_tape_01": "1k",
+    "small_oil_can_01": "1k",
+    "Drill_01": "1k",
+    "mounted_fluorescent_lights": "1k",
+    "industrial_wall_lamp": "1k",
+    "industrial_caged_sconce": "1k",
+    # storage, spares, research, emergency
+    "industrial_pastic_container": "1k",
+    "plastic_crate_03": "1k",
+    "circuit_board": "1k",
+    "lightbulb_led": "1k",
+    "clipboard": "1k",
+    "office_notepads": "1k",
+    "stationery_supplies": "1k",
+    "magnifying_glass_01": "1k",
+    "medical_box": "1k",
+    "life_jacket": "1k",
+    "pastic_torch_6v": "1k",
+    # living quarters and belongings
+    "potted_plant_01": "1k",
+    "potted_plant_02": "1k",
+    "modified_thermos": "1k",
+    "long_life_food": "1k",
+    "alarm_clock_01": "1k",
+    "round_spectacles": "1k",
+    "throw_pillows_01": "1k",
+    "wicker_basket_02": "1k",
+    "rubber_boots": "1k",
 }
 MATERIALS = {
     "metal_plate": "2k",
@@ -61,12 +112,34 @@ MATERIALS = {
     "rock_ground": "2k",       # fine dark gravelly sediment, sites B and C
     "rock_face_03": "2k",      # exposed rock: outcrops, fracture and trench walls
     "gray_rocks": "2k",        # angular talus / basalt breccia
+    # --- consolidated baseline (2026-12-08)
+    # seabed: shelf sand and ripples, volcanic caldera, abyssal ooze and walls
+    "aerial_beach_01": "2k",   # rippled sand (shelf A)
+    "coast_sand_01": "2k",     # pebbly coastal sand (shelf A)
+    "low_tide_rocks": "2k",    # dark gritty volcaniclastic sand (B)
+    "dark_rock": "2k",         # jagged black lava / basalt (B)
+    "dark_rock_02": "2k",      # fractured basalt (B, trench wall)
+    "dry_riverbed_rock": "2k", # jointed bedrock slabs (B fracture field)
+    "rock_face_04": "2k",      # fractured dark rock face (C trench wall)
+    "ground_grey": "2k",       # fine pale-grey ooze (C abyssal plain)
+    "seaside_rock": "2k",      # smooth dark rock (C formations)
+    # industrial surfaces
+    "rusty_metal_03": "2k",    # painted (yellow) steel with wear: markings
+    "metal_plate_02": "2k",    # riveted plate panels
+    "blue_metal_plate": "2k",  # clean painted steel
+    "garage_floor": "1k",      # sealed concrete (ballast blocks, plinths)
+    "dashed_anti_skid_tiles": "2k",  # anti-skid deck (wet porch)
+    "rubberized_track": "1k",  # rubber (fenders, seals)
+    "fabric_leather_02": "1k", # leather upholstery (chairs, couch)
 }
 # Processed after download; skipped unless --force (then process again):
 #   blender -b --factory-startup -P tools/blender_decimate.py -- \
 #     assets/polyhaven/models/coast_rocks_03/coast_rocks_03_2k.gltf <same path> 0.1
 # and delete the full-resolution coast_rocks_03.bin.
-PROCESSED = {"coast_rocks_03"}
+# Also decimated (ratio): coast_rocks_02 0.065 (1.26 M -> 82 k triangles),
+# sand_rocks_small_01 0.08 (739 k -> 59 k), boulder_01 0.5, namaqualand_boulder_04
+# 0.5, stone_01 0.4 (its glTF is stone_01_1k.gltf); then delete <id>.bin.
+PROCESSED = {"coast_rocks_03", "coast_rocks_02", "sand_rocks_small_01", "boulder_01", "namaqualand_boulder_04", "stone_01"}
 JPG_QUALITY = 88
 MAPS = {"Diffuse": "diff", "nor_gl": "nor_gl", "arm": "arm"}
 

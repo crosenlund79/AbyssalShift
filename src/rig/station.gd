@@ -592,7 +592,6 @@ func _lid_mesh(sgn: float) -> MeshInstance3D:
 					st.set_normal(v if face == 0 else -v)
 					st.set_color(Color(0.74, 0.7, 0.58) if face == 0 else Color(0.16, 0.17, 0.17))
 					st.add_vertex(v * r)
-	st.generate_tangents()
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	var m := StandardMaterial3D.new()

@@ -1,0 +1,120 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v4.2.83",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "sand_rocks_small_01_LOD0"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "sand_rocks_small_01",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "sand_rocks_small_type_01_remesh.001",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 37182,
+   "max": [
+    2.152259349822998,
+    0.4307923913002014,
+    1.9666460752487183
+   ],
+   "min": [
+    -2.47505259513855,
+    -0.10476912558078766,
+    -1.9162038564682007
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 37182,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 37182,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 177471,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 446184,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 446184,
+   "byteOffset": 446184,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 297456,
+   "byteOffset": 892368,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 354942,
+   "byteOffset": 1189824,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 1544768,
+   "uri": "sand_rocks_small_01_2k.bin"
+  }
+ ]
+}

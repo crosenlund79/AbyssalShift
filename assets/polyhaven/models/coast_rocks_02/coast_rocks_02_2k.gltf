@@ -1,0 +1,120 @@
+{
+ "asset": {
+  "generator": "Khronos glTF Blender I/O v4.2.83",
+  "version": "2.0"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "name": "Scene",
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "coast_rocks_02"
+  }
+ ],
+ "materials": [
+  {
+   "doubleSided": true,
+   "name": "coast_rocks_02",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.800000011920929,
+     0.800000011920929,
+     0.800000011920929,
+     1
+    ],
+    "metallicFactor": 0
+   }
+  }
+ ],
+ "meshes": [
+  {
+   "name": "Plane.001",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 48320,
+   "max": [
+    16.944578170776367,
+    2.2548837661743164,
+    33.781150817871094
+   ],
+   "min": [
+    -29.027198791503906,
+    -0.9216064810752869,
+    -15.688630104064941
+   ],
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 48320,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 48320,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 245781,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteLength": 579840,
+   "byteOffset": 0,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 579840,
+   "byteOffset": 579840,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 386560,
+   "byteOffset": 1159680,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteLength": 491562,
+   "byteOffset": 1546240,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 2037804,
+   "uri": "coast_rocks_02_2k.bin"
+  }
+ ]
+}
