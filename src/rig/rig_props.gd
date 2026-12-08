@@ -1002,6 +1002,31 @@ static func _rov(k: MeshKit, d: Array) -> void:
 	# tether termination with bend restrictor
 	k.lathe(Transform3D(Basis.IDENTITY, Vector3(-0.3, 0.96, 0)), PackedVector2Array([Vector2(0.06, 0), Vector2(0.05, 0.05), Vector2(0.03, 0.2), Vector2(0.025, 0.28)]), "rubber", Color(0.12, 0.12, 0.12), 16)
 	placard(k, d, Transform3D(Basis.IDENTITY, Vector3(0.45, 0.62, 0.541)), Vector2(0.2, 0.07), "DANGER\nTHRUSTERS MAY START", YELLOW, BLACK, 22)
+	# consolidated baseline: guard grilles on the horizontal thruster ducts,
+	# grab bars and bolts on the float, the hydraulic compensator, hoses from
+	# the HPU to the arm, a recovery flasher and anodes (silhouette unchanged)
+	for p in [Vector3(-0.62, 0.3, -0.36), Vector3(-0.62, 0.3, 0.36), Vector3(0.62, 0.3, -0.36), Vector3(0.62, 0.3, 0.36)]:
+		var dir := Vector3(signf(p.x) * 0.7, 0, signf(p.z) * 0.7).normalized()
+		var side := dir.cross(Vector3.UP).normalized()
+		for i in 3:
+			var o: Vector3 = p + dir * 0.085 + Vector3.UP * (i - 1) * 0.06
+			k.cyl(o - side * 0.095, o + side * 0.095, 0.004, "metal", STEEL, 6, 0.0)
+		k.cyl(p + dir * 0.085 - Vector3.UP * 0.095, p + dir * 0.085 + Vector3.UP * 0.095, 0.004, "metal", STEEL, 6, 0.0)
+	for z in [-0.56, 0.56]:
+		k.tube(MeshKit.bend([Vector3(-0.5, 0.8, z * 0.97), Vector3(-0.5, 0.8, z), Vector3(0.5, 0.8, z), Vector3(0.5, 0.8, z * 0.97)], 0.04), 0.012, "paint", ORANGE, 8)
+		var bolts := []
+		for i in 7:
+			bolts.append(Vector3(-0.72 + i * 0.24, 0.6, z * 0.968))
+		k.screws(bolts, Vector3(0, 0, signf(z)), 0.008, "metal", STEEL, true)
+	k.cyl(Vector3(-0.68, 0.1, -0.2), Vector3(-0.68, 0.38, -0.2), 0.045, "metal", Color(0.55, 0.57, 0.6), 14, 0.008)
+	k.cyl(Vector3(-0.68, 0.38, -0.2), Vector3(-0.68, 0.41, -0.2), 0.02, "metal", STEEL, 10, 0.003)
+	k.tube(MeshKit.bend([Vector3(0.3, 0.25, -0.3), Vector3(0.55, 0.2, -0.1), Vector3(0.7, 0.12, 0.25)], 0.08), 0.009, "rubber", Color(0.1, 0.1, 0.1), 6)
+	k.tube(MeshKit.bend([Vector3(0.3, 0.28, -0.28), Vector3(0.58, 0.24, -0.08), Vector3(0.72, 0.14, 0.27)], 0.08), 0.009, "rubber", Color(0.1, 0.1, 0.1), 6)
+	k.cyl(Vector3(-0.55, 0.97, 0.35), Vector3(-0.55, 1.06, 0.35), 0.025, "plastic", Color(0.15, 0.15, 0.15), 10)
+	k.sphere(Vector3(-0.55, 1.08, 0.35), 0.022, "glass", Color(1.0, 0.95, 0.8), 10)
+	for x in [-0.4, 0.4]:
+		k.box(Vector3(x, 0.03, 0.0), Vector3(0.12, 0.035, 0.06), "metal", Color(0.6, 0.62, 0.64), 0.008)
+	text(d, Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-0.8305, 0.82, 0.0)), "LIFT HERE ONLY  ·  吊り点", 44, Color(0.08, 0.08, 0.08))
 
 
 ## Tether winch on its gantry: drum with flanges, level wind, motor and
@@ -1606,11 +1631,8 @@ static func _work_c(k: MeshKit, d: Array) -> void:
 		k.box(c + Vector3(0, 0, 0.071), Vector3(0.14, 0.03, 0.002), "label", WHITE, 0.0)
 		text(d, Transform3D(Basis.IDENTITY, c + Vector3(0, 0, 0.0725)), ["O-RINGS", "FUSES", "M6 / M8", "CONNECTORS"][i], 20, BLACK)
 	k.pop()
-	# vice and a thruster motor under repair
-	var v := Vector3(-0.55, 0.885, 0.45)
-	k.box(v + Vector3(0, 0.04, 0), Vector3(0.14, 0.08, 0.14), "cast", BLUE, 0.01)
-	k.box(v + Vector3(0, 0.1, 0.05), Vector3(0.16, 0.05, 0.03), "cast", BLUE, 0.006)
-	k.cyl(v + Vector3(0, 0.06, 0.07), v + Vector3(0, 0.06, 0.18), 0.009, "chrome", STEEL, 10)
+	# a thruster motor under repair (the vice is the Poly Haven scan, placed
+	# by Station._refinements at the front edge)
 	var mm := Vector3(0.05, 0.885, 0.32)
 	k.cyl(mm + Vector3(-0.1, 0.08, 0), mm + Vector3(0.12, 0.08, 0), 0.07, "metal", Color(0.3, 0.3, 0.32), 20, 0.01)
 	k.ring(mm + Vector3(0.12, 0.08, 0), mm + Vector3(0.135, 0.08, 0), 0.07, 0.018, "metal", ALU, 20)

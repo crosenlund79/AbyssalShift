@@ -24,6 +24,17 @@ uniform float talus_scale = 0.55;
 uniform float rock_scale = 0.35;
 uniform float ground_amount = 1.0;    // strength of the scanned structure
 uniform float hue_keep = 0.2;
+// consolidated baseline: a second ground scan in large irregular patches
+// (exposed bedrock, gravel) and a stain around a point (hydrothermal oxides)
+uniform sampler2D patch_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D patch_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float patch_amount = 0.0;
+uniform float patch_scale = 0.3;
+uniform float patch_freq = 0.05;
+uniform vec3 patch_tint : source_color = vec3(1.0);
+uniform vec2 stain_center = vec2(0.0);
+uniform float stain_radius = 0.0;
+uniform vec3 stain_color : source_color = vec3(0.45, 0.28, 0.12);
 
 varying vec3 v_world;
 varying vec3 v_wn;
@@ -132,6 +143,21 @@ void fragment() {
 		vec3 rd = detail_of(rk, textureLod(rock_albedo, vec2(0.5), 12.0).rgb);
 		r = to_linear(rock) * (0.75 + 0.4 * fbm(v_world.xy * 0.5 + v_world.zy * 0.5)) * rd;
 		vec2 gn = texture(ground_normal, gp).rg * 2.0 - 1.0;
+		// patches of the second scan where the large-scale noise peaks
+		float pm = 0.0;
+		if (patch_amount > 0.0) {
+			pm = smoothstep(0.52, 0.62, fbm(p * patch_freq + 7.3) + mid * 0.08) * patch_amount;
+			vec2 pp = p * patch_scale;
+			vec3 pa = texture(patch_albedo, pp).rgb;
+			vec3 pd = detail_of(pa, textureLod(patch_albedo, vec2(0.5), 12.0).rgb);
+			c = mix(c, to_linear(patch_tint) * pd * (0.85 + 0.3 * mid), pm);
+			gn = mix(gn, texture(patch_normal, pp).rg * 2.0 - 1.0, pm);
+		}
+		if (stain_radius > 0.0) {
+			float sd = length(p - stain_center) / stain_radius;
+			float st = (1.0 - smoothstep(0.35, 1.0, sd)) * smoothstep(0.35, 0.65, fbm(p * 0.35 + 3.1));
+			c = mix(c, to_linear(stain_color) * (0.7 + 0.6 * mid), st * 0.75);
+		}
 		vec3 n_ground = normalize(vec3(gn.x * ground_amount, 1.0, gn.y * ground_amount));
 		vec3 n_ground_w = normalize(v_wn + n_ground - vec3(0.0, 1.0, 0.0));
 		vec3 wn = n_ground_w;

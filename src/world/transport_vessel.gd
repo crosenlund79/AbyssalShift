@@ -52,10 +52,46 @@ func setup(p_station: Station, res: AssetResolver) -> void:
 	# docking probe: local +X faces the rig when docked (nose forward)
 	k.cyl(Vector3(RADIUS - 0.05, -0.2, 0.0), Vector3(RADIUS + 0.25, -0.35, 0.0), 0.06, "metal", RigProps.STEEL, 12)
 	k.cyl(Vector3(RADIUS + 0.25, -0.35, 0.0), Vector3(RADIUS + 0.3, -0.37, 0.0), 0.11, "paint", RigProps.YELLOW, 16)
+	# consolidated baseline: bolted segment bands on the foam hull, handrails
+	# and lifting eyes on top, an access hatch, thruster guards, protected
+	# cable runs to the cargo frame, anodes and the docking-side markings
+	for t in [0.24, 0.5, 0.76]:
+		var zc: float = (t - 0.5) * LENGTH
+		var rr: float = RADIUS * sqrt(clampf(1.0 - pow((t - 0.5) * 2.0, 6.0), 0.02, 1.0)) + 0.008
+		k.ring(Vector3(0, 0, zc - 0.03), Vector3(0, 0, zc + 0.03), rr, 0.01, "paint", RigProps.DARK, 24)
+		var bolts := []
+		for i in 16:
+			var a := i * TAU / 16.0
+			bolts.append(Vector3(cos(a) * (rr + 0.004), sin(a) * (rr + 0.004), zc))
+		k.screws(bolts, Vector3.BACK, 0.01, "metal", RigProps.STEEL, true)
+	for s in [-1.0, 1.0]:
+		k.tube(MeshKit.bend([Vector3(s * 0.22, RADIUS - 0.02, -1.0), Vector3(s * 0.22, RADIUS + 0.12, -0.95), Vector3(s * 0.22, RADIUS + 0.12, 0.95), Vector3(s * 0.22, RADIUS - 0.02, 1.0)], 0.06), 0.016, "paint", RigProps.YELLOW, 8)
+	for z in [-1.3, 1.3]:
+		k.torus(Vector3(0, RADIUS * 0.96 + 0.06, z), Vector3.RIGHT, 0.05, 0.014, "metal", RigProps.STEEL, 14, 6)
+	k.cyl(Vector3(0, RADIUS - 0.02, 0.35), Vector3(0, RADIUS + 0.03, 0.35), 0.2, "paint", RigProps.LIGHT_GREY, 24, 0.01)
+	k.torus(Vector3(0, RADIUS + 0.05, 0.35), Vector3.UP, 0.1, 0.012, "metal", RigProps.STEEL, 16, 6)
+	for s in [-1.0, 1.0]:
+		var tc := Vector3(s * 0.62, 0.0, LENGTH * 0.42 + 0.23)
+		for i in 3:
+			k.box(tc + Vector3(0, (i - 1) * 0.1, 0), Vector3(0.34, 0.01, 0.01), "metal", RigProps.STEEL, 0.0)
+		k.box(tc, Vector3(0.01, 0.34, 0.01), "metal", RigProps.STEEL, 0.0)
+		k.cyl(Vector3(s * RADIUS * 0.7, -RADIUS * 0.72, -1.2), Vector3(s * 0.38, -RADIUS - 0.08, -1.25), 0.025, "rubber", RigProps.BLACK, 8)
+		k.box(Vector3(s * 0.3, -RADIUS - 0.09, 0.0), Vector3(0.05, 0.04, LENGTH * 0.6), "plastic", Color(0.12, 0.12, 0.12), 0.01)
+		k.box(Vector3(s * 0.45, -RADIUS - 0.62, 1.2), Vector3(0.14, 0.05, 0.07), "metal", Color(0.6, 0.62, 0.64), 0.01)
 	var mi := MeshInstance3D.new()
 	mi.mesh = k.build()
 	mi.layers = Station.LAYER_EXT
 	body.add_child(mi)
+	var dl := Label3D.new()
+	dl.text = "DOCKING PROBE  ·  BAY 4"
+	dl.font = RigProps.label_font()
+	dl.font_size = 48
+	dl.pixel_size = 0.0025
+	dl.modulate = Color(0.1, 0.1, 0.1)
+	dl.position = Vector3(RADIUS + 0.025, -0.12, -0.55)
+	dl.rotation.y = PI * 0.5
+	dl.layers = Station.LAYER_EXT
+	body.add_child(dl)
 	for s in [-1.0, 1.0]:
 		var l := Label3D.new()
 		l.text = "TS-3  WADATSUMI  わだつみ"

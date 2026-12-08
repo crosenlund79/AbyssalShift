@@ -100,7 +100,7 @@ func _apply_decor() -> void:
 	var f := float(GraphicsSettings.value("decor"))
 	if seabed:
 		for c in seabed.get_children():
-			if c is MultiMeshInstance3D and c.name.begins_with("Life") and c.has_meta("decor"):
+			if c is MultiMeshInstance3D and (c.name.begins_with("Life") or c.name.begins_with("Scatter")) and c.has_meta("decor"):
 				var mm := (c as MultiMeshInstance3D).multimesh
 				mm.visible_instance_count = mm.instance_count if f >= 1.0 else int(mm.instance_count * f)
 
@@ -1602,6 +1602,9 @@ func _shots(dir: String) -> void:
 		await _shots_assets(dir)
 		get_tree().quit()
 		return
+	if only == "compare":
+		await _shots_compare(dir)
+		return
 	if only == "" or only.begins_with("4") or only.begins_with("5"):
 		await _shots_op(dir, only)
 		if only != "":
@@ -1768,3 +1771,127 @@ func _shots_assets(dir: String) -> void:
 			cam.lamp.spot_range = reach
 			print("shot outcrop ", key)
 		_toggle_camera()
+
+
+## Before / after comparison tour (--shots=DIR --only=compare): the same
+## fixed viewpoints in any build - interior compartments, the porch and the
+## deck, then per site the dome, the exterior, the seabed, the geology and
+## the vehicle up close.
+func _shots_compare(dir: String) -> void:
+	var pick: PackedStringArray = String(_args.get("pick", "")).split(",", false)
+	var wanted := func(nm: String) -> bool:
+		if pick.is_empty():
+			return true
+		for p in pick:
+			if nm.begins_with(p):
+				return true
+		return false
+	var save := func(nm: String) -> void:
+		await _frames(3)
+		get_viewport().get_texture().get_image().save_png(dir.path_join(nm + ".png"))
+		print("shot ", nm)
+	var inside := [
+		["i01_control_and_viewport", Vector3(0.2, 0.05, 2.6), PI - 0.04, -0.08],
+		["i02_rov_pilot_station", Vector3(0.5, 0.05, 3.7), PI * 0.5 + 0.35, -0.3],
+		["i03_wet_lab", Vector3(0.65, 0.05, 2.75), 0.85, -0.22],
+		["i04_lab_bench", Vector3(-0.2, 0.05, 1.35), PI * 0.5 + 0.45, -0.42],
+		["i05_living_bunk", Vector3(0.5, 0.05, -0.35), 0.6, -0.2],
+		["i06_galley_and_table", Vector3(-0.45, 0.05, -2.45), -2.35, -0.22],
+		["i07_living_to_bow", Vector3(0.0, 0.05, -2.2), PI, -0.1],
+		["i08_engineering", Vector3(0.0, 0.05, -2.55), 0.05, -0.15],
+		["i09_workbench", Vector3(-0.1, 0.05, -3.0), 0.98, -0.6],
+		["i10_switchboard", Vector3(-0.2, 0.05, -3.0), -0.75, -0.2],
+		["i11_porch_rov", Vector3(2.12, 0.05, 1.25), -PI * 0.5 + 0.25, -0.3],
+		["i12_porch_aft_wall", Vector3(3.6, 0.05, 2.4), 0.35, -0.2],
+		["i13_porch_to_door", Vector3(4.4, 0.05, 1.3), PI * 0.5 - 0.2, -0.15],
+		["i14_overhead_services", Vector3(0.0, 0.05, 3.2), 0.0, 0.3],
+		["i15_porch_diver_hatch", Vector3(2.4, 0.05, 1.0), -2.04, -0.12],
+	]
+	for s in inside:
+		if not wanted.call(s[0]):
+			continue
+		player.stand()
+		player.place(Transform3D(Basis(Vector3.UP, s[2]), s[1]))
+		player.set_look(s[2], s[3])
+		await _wait(2.0)
+		displays.tick(1.0, player.camera.global_position, true)
+		await save.call(s[0])
+	var ext := [
+		["e1_overview", Vector3(-8.0, 3.6, 13.0), Vector3(0.2, 0.4, 0.8)],
+		["e2_seabed_ahead", Vector3(3.0, -0.6, 8.5), Vector3(7.0, -2.4, 22.0)],
+		["e3_wide_port", Vector3(-14.0, 6.0, 2.0), Vector3(-30.0, -2.0, 20.0)],
+		["e4_wide_aft", Vector3(4.0, 6.0, -12.0), Vector3(8.0, -2.0, -34.0)],
+		["v1_bow", Vector3(-2.6, 1.3, 11.5), Vector3(0.0, 0.85, 5.8)],
+		["v2_porch_side", Vector3(10.5, 2.2, -3.5), Vector3(2.8, 0.3, 1.0)],
+		["v3_stern", Vector3(6.0, 3.2, -13.0), Vector3(0.0, 0.6, -3.5)],
+		["v4_rov_cradle", Vector3(6.6, -0.8, 4.4), Vector3(3.5, -1.2, 1.6)],
+		["v5_hull_detail", Vector3(-4.6, 1.4, -1.0), Vector3(-1.5, 0.9, 1.5)],
+	]
+	for sc in [Scenario.SHELF, Scenario.DEEP, Scenario.ABYSSAL]:
+		var key: String = Scenario.get_data(sc).key
+		var site_wanted := pick.is_empty()
+		for p in pick:
+			site_wanted = site_wanted or p.begins_with(key) or p.begins_with("d_" + key)
+		if not site_wanted:
+			continue
+		await set_scenario(sc)
+		await _wait(3.0)
+		if wanted.call("d_" + key):
+			player.sit(station.seats[0].eye, station.seats[0].yaw)
+			player.set_look(player.look_angles().x + 0.5, 0.06)
+			await _wait(2.0)
+			await save.call("d_%s_dome" % key)
+		player.stand()
+		_toggle_camera()
+		for e in ext:
+			if sc != Scenario.DEEP and String(e[0]).begins_with("v") and e[0] != "v1_bow":
+				continue
+			if not wanted.call("%s_%s" % [key, e[0]]):
+				continue
+			var p: Vector3 = e[1]
+			var t: Vector3 = e[2]
+			if String(e[0]).begins_with("e3") or String(e[0]).begins_with("e4"):
+				p.y = seabed.height(p.x, p.z) + 4.0
+				t.y = seabed.height(t.x, t.z)
+			cam.place(p, t)
+			cam.lamp.visible = sc != Scenario.SHELF
+			var reach: float = cam.lamp.spot_range
+			cam.lamp.spot_range = 40.0
+			await _wait(2.0)
+			await save.call("%s_%s" % [key, e[0]])
+			cam.lamp.spot_range = reach
+		# a fixed close view of new ground (consolidated baseline set pieces)
+		var form: Array = {Scenario.SHELF: [Vector3(-15.0, 3.0, 4.0), Vector3(-6.0, 0.5, 13.0)], Scenario.DEEP: [Vector3(9.8, 2.2, -1.2), Vector3(13.7, 1.0, -5.1)], Scenario.ABYSSAL: [Vector3(-15.5, 3.5, 6.5), Vector3(-25.5, 2.5, 4.4)]}[sc]
+		if wanted.call("%s_e5" % key):
+			var fp: Vector3 = form[0]
+			var ft: Vector3 = form[1]
+			fp.y += seabed.height(fp.x, fp.z)
+			ft.y += seabed.height(ft.x, ft.z)
+			cam.place(fp, ft)
+			cam.lamp.visible = sc != Scenario.SHELF
+			var reach3: float = cam.lamp.spot_range
+			cam.lamp.spot_range = 40.0
+			await _wait(2.0)
+			await save.call("%s_e5_formation" % key)
+			cam.lamp.spot_range = reach3
+		# the site's geology: each feature from 7 m, camera lamp on
+		var feats: Array = Geology.SITES[sc].features
+		for fi in feats.size():
+			var f: Dictionary = feats[fi]
+			if f.id == "shimmer" or f.id == "seep_vent" or not wanted.call("%s_g%d" % [key, fi]):
+				continue
+			var at := Vector3(f.pos.x, 0.0, f.pos.y)
+			at.y = seabed.height(at.x, at.z) + 0.6
+			var back := Vector3(-at.x, 0, -at.z).normalized()
+			var p := at + back * 7.0
+			p.y = maxf(seabed.height(p.x, p.z), at.y) + 3.0
+			cam.place(p, at)
+			cam.lamp.visible = sc != Scenario.SHELF
+			var reach2: float = cam.lamp.spot_range
+			cam.lamp.spot_range = 30.0
+			await _wait(1.5)
+			await save.call("%s_g%d_%s" % [key, fi, f.id])
+			cam.lamp.spot_range = reach2
+		cam.lamp.visible = false
+		_toggle_camera()
+	get_tree().quit()

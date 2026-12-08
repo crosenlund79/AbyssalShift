@@ -106,6 +106,7 @@ func build() -> void:
 	_wet_porch()
 	_exterior()
 	_fittings()
+	_refinements()
 
 
 # --- materials and helpers --------------------------------------------------------
@@ -1037,8 +1038,9 @@ func _fittings() -> void:
 		var spot := get_node("WorkLamp") as SpotLight3D
 		spot.position = head + Vector3(0, -0.05, 0)
 		spot.look_at(head + Vector3(-0.1, -1.0, 0.45), Vector3.FORWARD)
-	# --- wet porch: the winch power board, a call point by the door
-	var pa := -1.75
+	# --- wet porch: the winch power board (beside the O002 logistics panel,
+	# not behind it), a call point by the door
+	var pa := -1.3
 	var pd := Vector3(cos(pa), 0, sin(pa))
 	var bay := get_node("WetPorch") as Node3D
 	var pbox := _ph(bay, "power_box_01", RigProps.xf(pd * (BAY_R - 0.05) + Vector3(0, 1.25, 0), _yaw_to(-pd)))
@@ -1050,6 +1052,48 @@ func _fittings() -> void:
 	var aa := PI - 0.5
 	var ad := Vector3(cos(aa), 0, sin(aa))
 	_ph(bay, "fire_alarm", RigProps.xf(ad * (BAY_R - 0.005) + Vector3(0, 1.35, 0), _yaw_to(-ad)))
+
+
+## Consolidated baseline: selective interior refinement from the completed
+## library. Working kit where work happens, a few belongings where the
+## operator lives; nothing blocks an interaction or a walkway.
+##   engineering - the scanned bench vice, a tape measure, the oil can and
+##                 the 6 V torch
+##   wet lab     - the clipboard and the hand lens beside the samples
+##   living      - the operator's spectacles and thermos on the fold table,
+##                 long-life food on the galley counter, a pillow on the
+##                 bunk, the alarm clock on the book crates
+##   wet porch   - the life jacket on its hook and the rubber boots
+func _refinements() -> void:
+	# --- engineering: the scanned bench vice replaces the procedural one at
+	# the bench's front edge; a tape measure on the bench, the oil can and
+	# the 6 V torch on the deck below it
+	var bench_y := 0.885
+	_ph(self, "bench_vice_01", RigProps.xf(Vector3(-0.84, bench_y + 0.09, -3.15), 90.0))
+	_ph(self, "measuring_tape_01", RigProps.xf(Vector3(-0.8, bench_y, -3.45), 40.0))
+	_ph(self, "small_oil_can_01", RigProps.xf(Vector3(-0.8, 0.0, -3.98), -80.0))
+	_ph(self, "pastic_torch_6v", RigProps.xf(Vector3(-0.62, 0.07, -3.62), 30.0))
+	# --- wet lab: clipboard and hand lens at the bench's aft end
+	_ph(self, "clipboard", RigProps.xf(Vector3(-1.02, 0.836, 1.0), 95.0))
+	_ph(self, "magnifying_glass_01", RigProps.xf(Vector3(-0.86, 0.836, 1.22), 70.0, -90.0))
+	# --- living
+	_ph(self, "round_spectacles", RigProps.xf(Vector3(0.98, 0.775, -1.74), -60.0))
+	_ph(self, "modified_thermos", RigProps.xf(Vector3(1.4, 0.775, -2.1), 15.0))
+	_ph(self, "long_life_food", RigProps.xf(Vector3(1.22, 0.859, -0.8), -90.0), "long_life_food_beans")
+	_ph(self, "long_life_food", RigProps.xf(Vector3(1.25, 0.859, -0.68), -80.0), "long_life_food_tomatoes")
+	_ph(self, "throw_pillows_01", Transform3D(Basis(Vector3.UP, deg_to_rad(80.0)).scaled(Vector3.ONE * 0.75), Vector3(-1.12, 0.69, -2.05)), "throw_pillows_01_pillow02")
+	_ph(self, "alarm_clock_01", RigProps.xf(Vector3(-0.98, 0.62, -0.3), 100.0))
+	# --- wet porch: life jacket on a hook beside the diver hatch, boots below
+	var bay := get_node("WetPorch") as Node3D
+	var ja := 0.47
+	var jd := Vector3(cos(ja), 0, sin(ja))
+	var hook := jd * (BAY_R - 0.03) + Vector3(0, 1.62, 0)
+	var hk := MeshKit.new()
+	hk.cyl(hook, hook - jd * 0.08, 0.008, "metal", RigProps.STEEL, 8)
+	_mesh(bay, hk.build(), Vector3.ZERO, LAYER_INT)
+	_ph(bay, "life_jacket", RigProps.xf(jd * (BAY_R - 0.14) + Vector3(0, 1.12, 0), _yaw_to(-jd)))
+	_ph(bay, "rubber_boots", RigProps.xf(jd * (BAY_R - 0.2) + Vector3(0, 0.0, 0) - jd.cross(Vector3.UP) * 0.06, _yaw_to(-jd) + 8.0), "rubber_boots_dirty_l")
+	_ph(bay, "rubber_boots", RigProps.xf(jd * (BAY_R - 0.22) + jd.cross(Vector3.UP) * 0.08, _yaw_to(-jd) - 5.0), "rubber_boots_dirt_r")
 
 
 ## A library light fitting: its bulb glows with the interior lights and an
@@ -1378,6 +1422,108 @@ func _exterior() -> void:
 		bl.light_cull_mask = LAYER_EXT
 		ext.add_child(bl)
 	_sound("exterior/floodlight_loop", Vector3(0.0, 0.2, BOW_Z + 0.4), -14.0, 2.0, 10.0, "Exterior")
+	_exterior_detail(ext)
+
+
+## Consolidated baseline: engineering detail on the outer skin and the skid,
+## all within the existing silhouette - circumferential and longitudinal
+## weld seams, bolted access panels, hydraulic rams on the landing legs,
+## the HP air and ballast lines in clamps, cables in protective conduit,
+## thruster guards and mounts, sacrificial anodes and stencilled markings.
+## Painted and maintained: no rust beyond what the hull shader already
+## shows at the seams.
+func _exterior_detail(ext: Node3D) -> void:
+	var k := MeshKit.new()
+	var weld := Color(0.62, 0.62, 0.6)
+	var paint := Color(0.78, 0.78, 0.76)
+	var frame := Color(0.3, 0.31, 0.32)
+	var pipe := Color(0.55, 0.57, 0.56)
+	# circumferential welds where the hull courses join (the lower arc; the
+	# upper half is under the foam saddles)
+	for z in [AFT_Z + 0.02, -4.1, BULKHEAD_Z, -1.3, FRAMES[1], FRAMES[0], 4.4, LOCK_A, LOCK_B]:
+		k.tube(_hull_arc(z, -PI * 0.92, -PI * 0.08), 0.007, "metal", weld, 5)
+	# longitudinal welds along each side
+	for sx in [-1.0, 1.0]:
+		var wy := AXIS - 0.35
+		var wx := sqrt(R_OUT * R_OUT - 0.35 * 0.35) + 0.004
+		k.cyl(Vector3(sx * wx, wy, AFT_Z + 0.05), Vector3(sx * wx, wy, LOCK_A - 0.1), 0.006, "metal", weld, 5, 0.0)
+	# bolted access panels: [side, height, station, label]
+	for ap in [[-1.0, 0.9, -1.8, "J-BOX 2"], [-1.0, 0.75, 1.0, "J-BOX 1"], [1.0, 0.95, -4.3, "SERVICE"], [1.0, 1.0, 3.9, "SENSORS"]]:
+		var sx: float = ap[0]
+		var dy: float = ap[1] - AXIS
+		var n := Vector3(sx * sqrt(maxf(1.0 - dy * dy / (R_OUT * R_OUT), 0.0)), dy / R_OUT, 0).normalized()
+		var c := Vector3(0, AXIS, ap[2]) + n * (R_OUT + 0.012)
+		var pb := Basis.looking_at(-n, Vector3.UP)
+		k.box(c, Vector3(0.46, 0.34, 0.02), "paint", paint, 0.006, pb)
+		var pts := []
+		for i in 6:
+			var u := -0.2 + i * 0.08
+			pts.append(c + pb * Vector3(u, 0.15, 0.012))
+			pts.append(c + pb * Vector3(u, -0.15, 0.012))
+		for v in [-0.07, 0.07]:
+			pts.append(c + pb * Vector3(-0.21, v, 0.012))
+			pts.append(c + pb * Vector3(0.21, v, 0.012))
+		k.screws(pts, n, 0.009, "metal", RigProps.STEEL, true)
+		_sign(ext, String(ap[3]), c + n * 0.016, sx * 90.0, 70, Color(0.12, 0.12, 0.12), LAYER_EXT, 0.0012)
+	# HP air (yellow) and ballast (grey) lines along the port side, clamped
+	for line in [[AXIS - 0.62, RigProps.YELLOW, 0.022], [AXIS - 0.74, pipe, 0.03]]:
+		var y: float = line[0]
+		var off := sqrt(maxf(R_OUT * R_OUT - (y - AXIS) * (y - AXIS), 0.0)) + 0.06
+		k.cyl(Vector3(-off, y, -4.9), Vector3(-off, y, 4.9), line[2], "paint", line[1], 10, 0.0)
+		var z := -4.6
+		while z < 4.7:
+			k.box(Vector3(-off + 0.02, y, z), Vector3(0.1, line[2] * 2.0 + 0.03, 0.05), "metal", RigProps.STEEL, 0.004)
+			z += 0.9
+	_sign(ext, "HP AIR 200 BAR", Vector3(-sqrt(R_OUT * R_OUT - 0.62 * 0.62) - 0.09, AXIS - 0.53, -0.6), -90.0, 60, Color(0.1, 0.1, 0.1), LAYER_EXT, 0.0012)
+	# cable harness conduits on the skid longitudinals, clamped
+	for sx in [-1.0, 1.0]:
+		k.box(Vector3(sx * 1.45, -0.83, -0.2), Vector3(0.12, 0.08, 12.6), "plastic", Color(0.12, 0.12, 0.12), 0.02)
+		var cz := -6.2
+		while cz < 6.0:
+			k.box(Vector3(sx * 1.45, -0.83, cz), Vector3(0.15, 0.1, 0.04), "metal", RigProps.STEEL, 0.004)
+			cz += 0.75
+	# landing legs: hydraulic levelling rams from the outrigger to the leg
+	# with their hoses; thruster mounting brackets and guard grilles
+	for z in [-4.6, 4.6]:
+		for sx in [-1.0, 1.0]:
+			var off_z: float = 0.2 * signf(z)
+			var a := Vector3(sx * 1.75, -0.62, z + off_z)
+			var b := Vector3(sx * 2.62, -0.25, z + off_z)
+			var mid := a.lerp(b, 0.55)
+			k.cyl(a, mid, 0.055, "paint", RigProps.YELLOW, 14, 0.008)
+			k.cyl(mid, b, 0.028, "metal", Color(0.85, 0.86, 0.87), 12, 0.004)
+			for e in [a, b]:
+				k.sphere(e, 0.045, "metal", RigProps.STEEL, 10)
+			k.cable(a + Vector3(0, 0.07, 0), Vector3(sx * 1.45, -0.72, z), 0.08, 0.012, "rubber", RigProps.BLACK)
+			var tz: float = z + (0.62 if z > 0 else -0.62)
+			k.box(Vector3(sx * 2.92, 0.15, (z + tz) * 0.5), Vector3(0.1, 0.1, absf(tz - z)), "paint", frame, 0.01)
+			k.ring(Vector3(sx * 3.1, 0.42, tz), Vector3(sx * 3.1, 0.47, tz), 0.26, 0.015, "metal", RigProps.STEEL, 20)
+			for i in 4:
+				k.box(Vector3(sx * 3.1, 0.445, tz), Vector3(0.5, 0.012, 0.012), "metal", RigProps.STEEL, 0.0, Basis(Vector3.UP, i * PI * 0.25))
+	# sacrificial zinc anodes under the skid cross members
+	var az := -5.15
+	while az <= 6.0:
+		for sx in [-1.0, 1.0]:
+			k.box(Vector3(sx * 1.0, -1.1, az), Vector3(0.22, 0.06, 0.09), "metal", Color(0.6, 0.62, 0.64), 0.012)
+		az += 2.9
+	_mesh(ext, k.build(), Vector3.ZERO, LAYER_EXT)
+	# stencils: lifting points at the padeyes, no-step on the foam
+	for z in [-4.0, 4.3]:
+		for sx in [-1.0, 1.0]:
+			_sign(ext, "LIFT", Vector3(sx * 1.265, 3.0, z), sx * 90.0, 80, Color(0.1, 0.1, 0.1), LAYER_EXT, 0.0012)
+	for z in [-2.6, 2.2]:
+		var ns := _sign(ext, "NO STEP  踏むな", Vector3(0, 3.145, z), 0.0, 90, Color(0.12, 0.12, 0.12), LAYER_EXT, 0.0012)
+		ns.rotation_degrees = Vector3(-90, 0, 0)
+
+
+## Points on the outer skin at station `z` between angles a0 and a1
+## (0 = +X, measured about the hull axis).
+func _hull_arc(z: float, a0: float, a1: float) -> PackedVector3Array:
+	var pts := PackedVector3Array()
+	for i in 25:
+		var a := lerpf(a0, a1, i / 24.0)
+		pts.append(Vector3(cos(a) * (R_OUT + 0.004), AXIS + sin(a) * (R_OUT + 0.004), z))
+	return pts
 
 
 ## A pan-tilt floodlight; `fog` = volumetric scattering (lower for the
