@@ -85,4 +85,4 @@ jobs:
         with:
           name: ${{ steps.n.outputs.artifact }}
           path: build/windows/
-          retention-days: 30
+          retention-days: 3
