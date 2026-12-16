@@ -1,0 +1,7 @@
+{
+  "schema": "frogbox.gdt.config/2",
+  "enabled": true,
+  "public_name": "Abyssal Shift",
+  "project_id": "p-ffe6838490",
+  "tracker_repo": "crosenlund79/GameDevTracker"
+}
